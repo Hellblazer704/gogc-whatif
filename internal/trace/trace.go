@@ -92,6 +92,12 @@ func IsGCLine(s string) bool {
 	return strings.HasPrefix(s, "pacer: ") || gcLine.MatchString(s)
 }
 
+// Needed reports whether a GC line is one that Parse reads. The pacer also
+// prints lines about sweeping and assist ratios, which only take up space.
+func Needed(s string) bool {
+	return !strings.HasPrefix(s, "pacer: ") || pacerLine.MatchString(s)
+}
+
 // Parse reads a log. Lines that are not GC lines are ignored, so a program's
 // ordinary output, or a timestamp added in front by a log collector, is fine.
 func Parse(r io.Reader) (*Recording, error) {

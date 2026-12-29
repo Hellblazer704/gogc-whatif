@@ -12,10 +12,9 @@ import (
 // Memory is only measured on Linux. Elsewhere predictions cover the heap but
 // not the resident set.
 
-func ownGroup(*exec.Cmd)     {}
-func kill(cmd *exec.Cmd)     { cmd.Process.Kill() }
-func (m *memory) sample(int) {}
-func treeCPU(int) float64    { return 0 }
+func ownGroup(*exec.Cmd)    {}
+func kill(cmd *exec.Cmd)    { cmd.Process.Kill() }
+func (w *watch) sample(int) {}
 func askToStop(cmd *exec.Cmd) {
 	if runtime.GOOS == "windows" || cmd.Process.Signal(os.Interrupt) != nil {
 		cmd.Process.Kill()

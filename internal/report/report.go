@@ -18,19 +18,17 @@ import (
 type Row struct {
 	GOGC        string  `json:"gogc"`
 	Limit       string  `json:"gomemlimit"`
-	GCCPU       float64 `json:"gc_cpu_seconds"`
+	GCCPU       float64 `json:"gc_cpu_seconds,omitempty"`
 	GCCPULow    float64 `json:"gc_cpu_seconds_low,omitempty"`
 	GCCPUHigh   float64 `json:"gc_cpu_seconds_high,omitempty"`
 	GCShare     float64 `json:"gc_cpu_percent,omitempty"` // of the program's CPU
-	IdleCPU     float64 `json:"gc_idle_cpu_seconds"`
-	Collections float64 `json:"collections"`
-	PeakHeap    float64 `json:"peak_heap_bytes"`
-	PeakAtGC    float64 `json:"peak_heap_at_gc_bytes"`
+	IdleCPU     float64 `json:"gc_idle_cpu_seconds,omitempty"`
+	Collections float64 `json:"collections,omitempty"`
+	PeakHeap    float64 `json:"peak_heap_bytes,omitempty"`
+	PeakAtGC    float64 `json:"peak_heap_at_gc_bytes,omitempty"`
 	PeakRSS     float64 `json:"peak_rss_bytes,omitempty"`
 	Thrashing   bool    `json:"thrashing"`
-	LimitShare  float64 `json:"limit_bound_share"`
-
-	gogc int
+	LimitShare  float64 `json:"limit_bound_share,omitempty"`
 }
 
 // Prediction is the answer of the predict command.
@@ -44,11 +42,14 @@ type Prediction struct {
 }
 
 func newRow(p model.Prediction, cpu, recordedGC float64) Row {
+	if p.Thrash {
+		return Row{GOGC: units.GOGC(p.GOGC), Limit: units.Limit(p.Limit), Thrashing: true}
+	}
 	r := Row{
 		GOGC: units.GOGC(p.GOGC), Limit: units.Limit(p.Limit), GCCPU: p.GCCPU.Seconds(), IdleCPU: p.IdleCPU.Seconds(),
 		GCCPULow: p.CPULow.Seconds(), GCCPUHigh: p.CPUHigh.Seconds(),
 		Collections: p.Cycles, PeakHeap: p.PeakHeap, PeakAtGC: p.PeakAtGC, PeakRSS: p.PeakRSS,
-		Thrashing: p.Thrash, LimitShare: p.LimitShare, gogc: p.GOGC,
+		LimitShare: p.LimitShare,
 	}
 	if cpu > 0 {
 		r.GCShare = 100 * r.GCCPU / max(cpu-recordedGC+r.GCCPU, r.GCCPU)
@@ -164,14 +165,15 @@ func (p *Prediction) Text(w io.Writer) error {
 		if r.PeakRSS > 0 {
 			rss = units.Bytes(r.PeakRSS)
 		}
+		n, heap := count(r.Collections), units.Bytes(r.PeakHeap)
 		if r.Thrashing {
-			cpu, span, vs, share = "thrashing", "-", "-", "-"
+			cpu, span, vs, share, n, heap, rss = "thrashing", "-", "-", "-", "-", "-", "over limit"
 		}
 		mark := ""
 		if r.GOGC == p.Recorded.GOGC && r.Limit == p.Recorded.Limit {
 			mark = " <- now"
 		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", r.GOGC, r.Limit, cpu, span, vs, share, count(r.Collections), units.Bytes(r.PeakHeap), rss, mark)
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", r.GOGC, r.Limit, cpu, span, vs, share, n, heap, rss, mark)
 	}
 	tw.Flush()
 	for _, r := range p.Rows {

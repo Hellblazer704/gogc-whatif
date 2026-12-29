@@ -31,5 +31,19 @@ victoria-metrics)
   body=$(for i in $(seq 40); do printf 'demo_total{path="/api/%s",req="r{n}"} {n}\n' "$i"; done)
   fresh "exec $bin/victoria-metrics -storageDataPath=$state/data -httpListenAddr=127.0.0.1:8428 -loggerLevel=ERROR"
   check -warmup 6s -load "$bin/loadgen -plan 400:24s -post '$body' http://127.0.0.1:8428/api/v1/import/prometheus & $bin/loadgen -plan 10:24s 'http://127.0.0.1:8428/api/v1/query?query=sum(rate(demo_total[1m]))by(path)'; wait" ;;
+otelcol)
+  attrs=$(for i in $(seq 12); do printf '{"key":"attribute.%s","value":{"stringValue":"some value %s"}},' "$i" "$i"; done)
+  span() { printf '{"traceId":"5b8efff798038103d269b633813fc60c","spanId":"eee19b7ec3c1b1%02x","name":"GET /item","kind":2,"startTimeUnixNano":"1544712660000000000","endTimeUnixNano":"1544712661000000000","attributes":[%s]}' "$1" "${attrs%,}"; }
+  spans=$(for i in $(seq 20); do span "$i"; printf ,; done)
+  cat > "$state/otel.yaml" <<YAML
+receivers: {otlp: {protocols: {http: {endpoint: 127.0.0.1:4318}}}}
+processors: {batch: {timeout: 2s, send_batch_size: 50000}}
+exporters: {nop: {}}
+service: {telemetry: {metrics: {level: none}}, pipelines: {traces: {receivers: [otlp], processors: [batch], exporters: [nop]}}}
+YAML
+  fresh "exec $bin/otelcorecol --config $state/otel.yaml"
+  check -warmup 6s -load "$bin/loadgen -plan 1000:24s -type application/json -post '{\"resourceSpans\":[{\"scopeSpans\":[{\"spans\":[${spans%,}]}]}]}' http://127.0.0.1:4318/v1/traces" ;;
+restic)
+  fresh "export RESTIC_PASSWORD=bench; $bin/restic -q init -r $state/data >/dev/null && exec $bin/restic -q backup --no-cache -r $state/data $BENCH/src/prometheus $BENCH/src/VictoriaMetrics"; check ;;
 *) echo "unknown program $prog" >&2; exit 2 ;;
 esac

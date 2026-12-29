@@ -85,7 +85,9 @@ func (c *Comparison) summarise() {
 	add("gc_cpu", func(k Check) (float64, float64, bool) {
 		return k.Predicted.GCCPU, k.Measured.GCCPU, !k.Predicted.Thrashing
 	})
-	add("heap_at_gc", func(k Check) (float64, float64, bool) { return k.Predicted.PeakAtGC, k.Measured.PeakAtGC, true })
+	add("heap_at_gc", func(k Check) (float64, float64, bool) {
+		return k.Predicted.PeakAtGC, k.Measured.PeakAtGC, !k.Predicted.Thrashing
+	})
 	add("peak_rss", func(k Check) (float64, float64, bool) {
 		return k.Predicted.PeakRSS, k.Measured.PeakRSS, k.Predicted.PeakRSS > 0
 	})
@@ -122,13 +124,20 @@ func (c *Comparison) Text(w io.Writer) error {
 		if k.Predicted.Thrashing {
 			cpu, cpuErr = "thrashing", "-"
 		}
+		heap, heapErr := units.Bytes(k.Predicted.PeakAtGC), percent(k.Predicted.PeakAtGC, k.Measured.PeakAtGC)
+		if k.Predicted.Thrashing {
+			heap, heapErr = "-", "-"
+		}
 		rssGot, rss, rssErr := "-", "-", "-"
+		if k.Measured.PeakRSS > 0 {
+			rssGot = units.Bytes(k.Measured.PeakRSS)
+		}
 		if k.Predicted.PeakRSS > 0 && k.Measured.PeakRSS > 0 {
-			rssGot, rss, rssErr = units.Bytes(k.Measured.PeakRSS), units.Bytes(k.Predicted.PeakRSS), percent(k.Predicted.PeakRSS, k.Measured.PeakRSS)
+			rss, rssErr = units.Bytes(k.Predicted.PeakRSS), percent(k.Predicted.PeakRSS, k.Measured.PeakRSS)
 		}
 		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t\n", k.Measured.GOGC, k.Measured.Limit,
 			seconds(k.Measured.GCCPU), cpu, cpuErr,
-			units.Bytes(k.Measured.PeakAtGC), units.Bytes(k.Predicted.PeakAtGC), percent(k.Predicted.PeakAtGC, k.Measured.PeakAtGC),
+			units.Bytes(k.Measured.PeakAtGC), heap, heapErr,
 			rssGot, rss, rssErr)
 	}
 	tw.Flush()

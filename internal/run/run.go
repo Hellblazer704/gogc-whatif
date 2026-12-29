@@ -96,8 +96,7 @@ func Record(ctx context.Context, o Options) ([]byte, error) {
 		go func() { loadErr <- runLoad(stop, o) }()
 	}
 
-	var mem memory
-	var warmCPU float64
+	seen := newWatch()
 	warmed := o.Warmup == 0
 	tick := time.NewTicker(sampleEvery)
 	defer tick.Stop()
@@ -110,10 +109,10 @@ wait:
 			break wait
 		case <-tick.C:
 			if !warmed && time.Since(start) >= o.Warmup {
-				warmed, warmCPU = true, treeCPU(cmd.Process.Pid)
-				mem = memory{}
+				warmed = true
+				seen.restart()
 			}
-			mem.sample(cmd.Process.Pid)
+			seen.sample(cmd.Process.Pid)
 			continue
 		case lerr = <-loadErr:
 		case <-stop.Done():
@@ -121,7 +120,7 @@ wait:
 		stopped = true
 		// The work is over here: what shutdown costs is not part of it.
 		meta.Wall = time.Since(start).Seconds()
-		mem.sample(cmd.Process.Pid)
+		seen.sample(cmd.Process.Pid)
 		waitErr = terminate(cmd, exited)
 		break
 	}
@@ -147,9 +146,11 @@ wait:
 	if !warmed {
 		return nil, fmt.Errorf("the program ended after %.1fs, inside the %s warm-up", meta.Wall, o.Warmup)
 	}
-	ps := cmd.ProcessState
-	meta.CPU = max((ps.UserTime()+ps.SystemTime()).Seconds()-warmCPU, 0)
-	meta.PeakRSS, meta.PeakAnon = mem.rss, mem.anon
+	if u, ok := seen.main(); ok {
+		meta.CPU, meta.PeakRSS, meta.PeakAnon = u.cpu-u.before, u.rss, u.anon
+	} else if ps := cmd.ProcessState; o.Warmup == 0 {
+		meta.CPU = (ps.UserTime() + ps.SystemTime()).Seconds()
+	}
 	meta.Warmup = o.Warmup.Seconds()
 	log.WriteString(meta.Line())
 	return log.Bytes(), nil
@@ -188,7 +189,9 @@ func filter(r io.Reader, log io.Writer, rest io.Writer) {
 		line, err := br.ReadString('\n')
 		if line != "" {
 			if trace.IsGCLine(line) {
-				io.WriteString(log, line)
+				if trace.Needed(line) {
+					io.WriteString(log, line)
+				}
 			} else if rest != nil {
 				io.WriteString(rest, line)
 			}
@@ -199,8 +202,35 @@ func filter(r io.Reader, log io.Writer, rest io.Writer) {
 	}
 }
 
-// memory keeps the highest readings seen.
-type memory struct{ rss, anon int64 }
+// usage is what one process was seen to use.
+type usage struct {
+	rss, anon   int64   // highest readings, bytes
+	cpu, before float64 // seconds in total, and before the recording window
+}
+
+// watch follows a process and everything it starts.
+type watch struct{ procs map[int]*usage }
+
+func newWatch() *watch { return &watch{procs: map[int]*usage{}} }
+
+// restart forgets what was used so far, at the end of the warm-up.
+func (w *watch) restart() {
+	for _, p := range w.procs {
+		*p = usage{cpu: p.cpu, before: p.cpu}
+	}
+}
+
+// main picks the process that used the most CPU. The command may be a wrapper
+// script, and the program may start helpers that need more memory than it does:
+// staticcheck runs the compiler.
+func (w *watch) main() (best usage, ok bool) {
+	for _, p := range w.procs {
+		if p.rss > 0 && (!ok || p.cpu-p.before > best.cpu-best.before) {
+			best, ok = *p, true
+		}
+	}
+	return best, ok
+}
 
 type environment struct {
 	vars map[string]string

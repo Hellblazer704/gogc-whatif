@@ -27,18 +27,22 @@ const (
 	limitHeadroomMin     = 1 * mib
 	forcePeriod          = 120 * time.Second
 
-	// spanWaste is heap the runtime counts as allocated after every collection
-	// although the program did not ask for it: each P starts over with fresh
-	// spans, which count in full from the moment they are handed out, and
-	// sync.Pools are emptied. The size, per P, was measured by running Caddy at
-	// GOMAXPROCS 1, 2 and 4 (0.27, 0.27 and 0.39 MiB) and staticcheck at 4 (0.34).
-	// It matters when collections are only a few MiB apart.
-	spanWaste = 0.35 * mib
+	// maxWaste bounds the heap the runtime counts as allocated after every
+	// collection although the program did not ask for it: each P starts over
+	// with fresh spans, which count in full from the moment they are handed
+	// out, and sync.Pools are emptied. Per P, it was 0.16 MiB in etcd, 0.27 to
+	// 0.39 in Caddy and 0.34 in staticcheck. One recording does not show which
+	// it is, so the replays try values from none to this.
+	maxWaste = 0.35 * mib
 
 	// untouched is memory the runtime has mapped, and counts towards the memory
 	// limit, but never written to, so the resident set does not show it.
 	// Measured as 3.4 to 0.9 MiB for heaps of 0 to 100 MiB on Go 1.27.
 	untouched = 3 * mib
+
+	// maxStuck is how many collections in a row without room to allocate it
+	// takes to call it thrashing.
+	maxStuck = 10
 
 	maxCycles = 5_000_000
 )
@@ -63,7 +67,8 @@ type Prediction struct {
 	// CPULow and CPUHigh are the range of GCCPU when goals move by a few percent.
 	CPULow, CPUHigh time.Duration
 	// Thrash is set when the live heap does not fit under the memory limit, so
-	// collections run back to back and GCCPU is only a lower bound.
+	// that collections would run back to back. The other numbers then mean
+	// nothing: the replay stops there.
 	Thrash bool
 	// LimitShare is the fraction of cycles whose goal was set by the limit.
 	LimitShare float64
@@ -77,6 +82,7 @@ type point struct {
 	extra           float64 // stacks + globals
 	demand          float64 // what the program would allocate while marking, unhindered
 	runway          float64
+	growth          float64 // heap growth from one collection to the next
 	cpu, idle, wall float64 // of one collection, seconds
 }
 
@@ -91,7 +97,6 @@ type Model struct {
 
 	rec      *trace.Recording
 	peak     float64 // recorded peak heap
-	waste    float64 // see spanWaste
 	overhead float64 // anonymous memory that is not heap objects
 	hasRSS   bool
 }
@@ -107,24 +112,23 @@ func New(rec *trace.Recording) (*Model, error) {
 	}
 	m := &Model{rec: rec, cold: cs[0].Num == 1, procs: float64(cs[0].Procs)}
 	alloc, prevLive := 0.0, 0.0
-	m.waste = spanWaste * m.procs
-	if typical := medianGrowth(cs); m.waste > typical/2 {
-		m.waste = typical / 2
-	}
 	if !m.cold {
 		// Nothing is known about what came before, so start at the end of the
 		// first cycle, with its live heap.
 		m.start = secs(cs[0].At + cs[0].MarkWall)
 		prevLive = cs[0].Marked
 		m.pts = append(m.pts, newPoint(cs[0], 0))
+		m.pts[0].growth = cs[1].End - prevLive
 		cs = cs[1:]
 	}
 	for _, c := range cs {
 		if grown := c.End - prevLive; grown > 0 {
-			alloc += max(grown-m.waste, grown/4)
+			alloc += grown
 		}
+		p := newPoint(c, alloc)
+		p.growth = max(c.End-prevLive, 0)
 		prevLive = c.Marked
-		m.pts = append(m.pts, newPoint(c, alloc))
+		m.pts = append(m.pts, p)
 		if c.Forced {
 			m.forced = append(m.forced, alloc-max(c.End-c.Trigger, 0))
 		}
@@ -136,15 +140,6 @@ func New(rec *trace.Recording) (*Model, error) {
 		m.overhead = max(float64(mt.PeakAnon)-max(m.peak, prevLive+m.total-alloc), 0)
 	}
 	return m, nil
-}
-
-func medianGrowth(cs []trace.Cycle) float64 {
-	g := make([]float64, 0, len(cs))
-	for i := 1; i < len(cs); i++ {
-		g = append(g, max(cs[i].End-cs[i-1].Marked, 0))
-	}
-	sort.Float64s(g)
-	return g[len(g)/2]
 }
 
 func newPoint(c trace.Cycle, alloc float64) point {
@@ -191,7 +186,7 @@ func (m *Model) tail(live float64) float64 {
 	}
 	rate := (last.alloc - prev.alloc) / (last.at - prev.at)
 	left := max(mt.Wall-last.at, 0)
-	_, trigger, _ := m.pace(live, last, scaled{float64(m.rec.GOGC), float64(m.rec.Limit)})
+	_, trigger, _ := m.pace(live, last, scaled{gogc: float64(m.rec.GOGC), limit: float64(m.rec.Limit)})
 	return min(rate*left, max(trigger-live, 0))
 }
 
@@ -213,7 +208,8 @@ func (m *Model) at(alloc float64) point {
 	return point{
 		alloc: alloc, at: mix(a.at, b.at), reach: mix(a.reach, b.reach), extra: mix(a.extra, b.extra),
 		demand: mix(a.demand, b.demand), runway: mix(a.runway, b.runway),
-		cpu: mix(a.cpu, b.cpu), idle: mix(a.idle, b.idle), wall: mix(a.wall, b.wall),
+		growth: mix(a.growth, b.growth),
+		cpu:    mix(a.cpu, b.cpu), idle: mix(a.idle, b.idle), wall: mix(a.wall, b.wall),
 	}
 }
 
@@ -255,7 +251,11 @@ func (m *Model) Predict(s Setting) Prediction {
 	var sum Prediction
 	for i := 0; i < replays; i++ {
 		off := 2*float64(i)/(replays-1) - 1 // -1 to 1
-		p := m.replay(scaled{gogc: float64(s.GOGC) * (1 + goalJitter*off), limit: float64(s.Limit) * (1 + limJitter*off)})
+		p := m.replay(scaled{
+			gogc: float64(s.GOGC) * (1 + goalJitter*off), limit: float64(s.Limit) * (1 + limJitter*off),
+			// In a different order, so that it does not move with the goals.
+			waste: maxWaste * m.procs * float64(i*4%replays) / (replays - 1),
+		})
 		if i == 0 {
 			sum.CPULow, sum.CPUHigh = p.GCCPU, p.GCCPU
 		}
@@ -273,8 +273,8 @@ func (m *Model) Predict(s Setting) Prediction {
 	return sum
 }
 
-// scaled is a Setting that need not be a whole number.
-type scaled struct{ gogc, limit float64 }
+// scaled is a Setting that need not be a whole number, and the waste to assume.
+type scaled struct{ gogc, limit, waste float64 }
 
 func (m *Model) replay(s scaled) Prediction {
 	var out Prediction
@@ -288,15 +288,21 @@ func (m *Model) replay(s scaled) Prediction {
 	)
 	state := m.at(0)
 	if m.cold {
-		state = point{extra: state.extra}
+		state = point{extra: state.extra, growth: state.growth}
 	} else {
 		live = m.rec.Cycles[0].Marked
 	}
 	tail := live
 	for out.Cycles < maxCycles {
 		goal, trigger, limited := m.pace(live, state, s)
-		waste := min(m.waste, (goal-live)/2)
-		next := alloc + max(trigger-live-waste, 0)
+		waste := min(s.waste, (goal-live)/2, state.growth/2)
+		// The recording's own waste is part of its allocation clock, so the
+		// clock runs this much faster than the program's real allocations.
+		clock := 1.0
+		if state.growth > 0 {
+			clock = state.growth / (state.growth - min(s.waste, state.growth/2))
+		}
+		next := alloc + max(trigger-live-waste, 0)*clock
 		isForced := false
 		if len(forced) > 0 && forced[0] <= next {
 			next, isForced = max(forced[0], alloc), true
@@ -312,7 +318,7 @@ func (m *Model) replay(s scaled) Prediction {
 				p := m.at(m.total)
 				cpu, idle, out.Cycles = cpu+f*p.cpu, idle+f*p.idle, out.Cycles+f
 			}
-			tail = live + m.total - alloc
+			tail = live + waste + (m.total-alloc)/clock
 			break
 		}
 		p := m.at(next)
@@ -320,22 +326,25 @@ func (m *Model) replay(s scaled) Prediction {
 		if !isForced {
 			// Allocation is made to pay for marking as the goal comes near, so
 			// in a steady state it does not go past it. A growing heap may.
-			allowed := goal - (live + waste + next - alloc)
+			allowed := goal - (live + waste + (next-alloc)/clock)
 			if grown := p.reach - state.reach; grown > 0 {
 				allowed += grown
 			}
 			during = min(during, max(allowed, 0))
 		}
-		if next+during <= alloc {
+		if next+during*clock <= alloc {
 			// No room at all: each collection only lets the allocations of a
 			// single span through.
 			during = 8 << 10
 			if limited {
-				stuck++
+				if stuck++; stuck > maxStuck {
+					out.Thrash = true
+					break
+				}
 			}
 		}
-		end := next + during
-		out.PeakAtGC = max(out.PeakAtGC, live+waste+end-alloc)
+		end := next + during*clock
+		out.PeakAtGC = max(out.PeakAtGC, live+waste+(end-alloc)/clock)
 		p = m.at(end)
 		cpu += p.cpu
 		idle += p.idle
@@ -351,7 +360,7 @@ func (m *Model) replay(s scaled) Prediction {
 	// Past half of the CPU the runtime's limiter steps in and lets the heap go
 	// over the limit instead.
 	overloaded := byLimit > 0 && cpu > m.procs*m.Window()/2
-	out.Thrash = stuck > 10 || overloaded
+	out.Thrash = out.Thrash || overloaded
 	if out.Cycles > 0 {
 		out.LimitShare = float64(byLimit) / out.Cycles
 	}

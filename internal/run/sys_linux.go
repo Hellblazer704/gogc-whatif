@@ -17,23 +17,28 @@ func shell(ctx context.Context, line string) *exec.Cmd {
 	return exec.CommandContext(ctx, "sh", "-c", line)
 }
 
-// sample reads the memory of the largest process in the tree under pid, so a
-// program started through a wrapper script is still measured.
-func (m *memory) sample(pid int) {
+// sample reads the memory and CPU time of every process in the tree under pid.
+func (w *watch) sample(pid int) {
 	b, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/status")
 	if err != nil {
 		return
 	}
+	p := w.procs[pid]
+	if p == nil {
+		p = &usage{}
+		w.procs[pid] = p
+	}
 	for _, line := range strings.Split(string(b), "\n") {
 		switch {
 		case strings.HasPrefix(line, "VmRSS:"):
-			m.rss = max(m.rss, kib(line))
+			p.rss = max(p.rss, kib(line))
 		case strings.HasPrefix(line, "RssAnon:"):
-			m.anon = max(m.anon, kib(line))
+			p.anon = max(p.anon, kib(line))
 		}
 	}
+	p.cpu = max(p.cpu, cpuTime(pid))
 	for _, c := range children(pid) {
-		m.sample(c)
+		w.sample(c)
 	}
 }
 
@@ -69,8 +74,8 @@ func kib(line string) int64 {
 	return n << 10
 }
 
-// treeCPU is the CPU time used so far by pid and its children, in seconds.
-func treeCPU(pid int) float64 {
+// cpuTime is the CPU time a process has used itself, in seconds.
+func cpuTime(pid int) float64 {
 	b, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
 	if err != nil {
 		return 0
@@ -78,15 +83,10 @@ func treeCPU(pid int) float64 {
 	// The name field may contain spaces; the numbers start after the last ')'.
 	s := string(b)
 	f := strings.Fields(s[strings.LastIndexByte(s, ')')+1:])
-	total := 0.0
-	if len(f) > 14 {
-		for _, x := range f[11:15] { // utime, stime and those of reaped children
-			n, _ := strconv.ParseFloat(x, 64)
-			total += n / 100 // USER_HZ is 100 on every Linux Go supports
-		}
+	if len(f) < 13 {
+		return 0
 	}
-	for _, c := range children(pid) {
-		total += treeCPU(c)
-	}
-	return total
+	user, _ := strconv.ParseFloat(f[11], 64)
+	system, _ := strconv.ParseFloat(f[12], 64)
+	return (user + system) / 100 // USER_HZ is 100 on every Linux Go supports
 }

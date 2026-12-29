@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gogc-whatif</title>
+<style>
+:root { color-scheme: light dark; --surface: #ffffff; --ink: #191919; --muted: #666666; --grid: #e6e6e6; --series: #257de0; }
+@media (prefers-color-scheme: dark) { :root { --surface: #191919; --ink: #efefef; --muted: #9c9c9c; --grid: #333333; --series: #338ced; } }
+body { margin: 0 auto; max-width: 760px; padding: 32px 20px; background: var(--surface); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+p { margin: 0 0 16px; }
+.muted { color: var(--muted); }
+.plot { position: relative; }
+svg { width: 100%; height: auto; display: block; }
+svg text { fill: var(--muted); font-size: 12px; }
+svg text.name { fill: var(--ink); }
+.grid { stroke: var(--grid); stroke-width: 1; }
+.line { fill: none; stroke: var(--series); stroke-width: 2; stroke-linejoin: round; }
+.dot { fill: var(--series); stroke: var(--surface); stroke-width: 2; }
+.now { fill: var(--surface); stroke: var(--series); stroke-width: 3; }
+.hit { fill: transparent; outline: none; }
+.hit:focus-visible { stroke: var(--ink); }
+#tip { min-height: 1.5em; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 6px 10px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th { font-weight: 600; }
+tr.now-row td { font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>What other GOGC settings would cost</h1>
+<p class="muted">Predicted from {{printf "%.0f" .Seconds}} seconds recorded at GOGC={{.Recorded.GOGC}}. Each dot is a GOGC value; the hollow one is the recorded setting.</p>
+<p>GC CPU seconds</p>
+<div class="plot">
+<svg viewBox="0 0 {{.W}} {{.H}}" role="img" aria-label="GC CPU against memory for each setting; the table below has the same numbers">
+{{range .YTicks}}<line class="grid" x1="{{$.L}}" x2="{{$.R}}" y1="{{.Pos}}" y2="{{.Pos}}"/><text x="{{$.L}}" y="{{.Pos}}" dx="-8" dy="4" text-anchor="end">{{.Label}}</text>
+{{end}}{{range .XTicks}}<text x="{{.Pos}}" y="{{$.B}}" dy="20" text-anchor="middle">{{.Label}}</text>
+{{end}}<text x="{{.R}}" y="{{.H}}" dy="-6" text-anchor="end">{{.XTitle}}</text>
+{{if .Line}}<path class="line" d="{{.Line}}"/>{{end}}
+{{range .Dots}}<circle class="dot{{if .Now}} now{{end}}" cx="{{.X}}" cy="{{.Y}}" r="5"/>{{if .ShowLabel}}<text class="name" x="{{.X}}" y="{{.Y}}" dx="9" dy="-8">{{.Label}}</text>{{end}}
+{{end}}{{range .Dots}}<circle class="hit" cx="{{.X}}" cy="{{.Y}}" r="{{$.Hit}}" tabindex="0" data-tip="{{.Tip}}"><title>{{.Tip}}</title></circle>
+{{end}}</svg>
+</div>
+<p id="tip" class="muted" aria-live="polite">Point at a dot for its numbers.</p>
+{{if .Suggestion}}<p><strong>Suggestion:</strong> {{.Suggestion}}</p>{{end}}
+<div class="scroll">
+<table>
+<tr><th>GOGC</th><th>GOMEMLIMIT</th><th>GC CPU</th><th>GC share</th><th>Collections</th><th>Peak heap</th><th>Peak RSS</th></tr>
+{{range .Table}}<tr{{if .Now}} class="now-row"{{end}}><td>{{.GOGC}}</td><td>{{.Limit}}</td><td>{{.CPU}}</td><td>{{or .Share "-"}}</td><td>{{.Collections}}</td><td>{{.Heap}}</td><td>{{or .RSS "-"}}</td></tr>
+{{end}}</table>
+</div>
+{{range .Notes}}<p class="muted">Note: {{.}}.</p>
+{{end}}
+<script>
+const tip = document.getElementById("tip");
+for (const el of document.querySelectorAll(".hit"))
+  for (const ev of ["pointerenter", "focus"])
+    el.addEventListener(ev, () => { tip.textContent = el.dataset.tip; });
+</script>
+</body>
+</html>

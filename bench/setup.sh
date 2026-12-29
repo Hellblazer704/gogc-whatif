@@ -17,6 +17,9 @@ clone() { [ -d "$BENCH/src/$1" ] || git clone -q --depth 1 -b "$2" "https://gith
 clone prometheus v3.17.0 prometheus/prometheus
 clone etcd v3.7.5 etcd-io/etcd
 clone VictoriaMetrics v1.159.0 VictoriaMetrics/VictoriaMetrics
+go install github.com/restic/restic/cmd/restic@v0.20.0
+clone opentelemetry-collector v0.167.0 open-telemetry/opentelemetry-collector
+(cd "$BENCH/src/opentelemetry-collector/cmd/otelcorecol" && go build -o "$GOBIN/otelcorecol" .)
 (cd "$BENCH/src/prometheus" && go build -o "$GOBIN/prometheus" ./cmd/prometheus)
 (cd "$BENCH/src/etcd/server" && go build -o "$GOBIN/etcd" .)
 (cd "$BENCH/src/VictoriaMetrics" && go build -tags pure -o "$GOBIN/victoria-metrics" ./app/victoria-metrics)

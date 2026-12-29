@@ -1,0 +1,61 @@
+pacer: 32% CPU (25 exp.) for 2597504+3448+749994 B work (749994 B exp.) in 4030464 B -> 4259840 B (∆goal 65536, cons/mark 0)
+gc 1 @0.035s 2%: 0.31+1.8+0.14 ms clock, 1.2+0.63/1.0/1.8+0.56 ms cpu, 3->4->2 MB, 4 MB goal, 0 MB stacks, 0 MB globals, 4 P
+pacer: 34% CPU (25 exp.) for 5626096+3656+749994 B work (3350946 B exp.) in 6168736 B -> 6277936 B (∆goal -434674, cons/mark 0.054103110491144496)
+gc 2 @0.046s 3%: 0.24+4.2+0.11 ms clock, 0.99+1.6/1.6/3.1+0.47 ms cpu, 5->5->5 MB, 6 MB goal, 0 MB stacks, 0 MB globals, 4 P
+pacer: 25% CPU (25 exp.) for 8619936+3240+749994 B work (6379746 B exp.) in 11408952 B -> 12001848 B (∆goal -427050, cons/mark 0.054103110491144496)
+gc 3 @0.069s 4%: 0.082+4.2+0.87 ms clock, 0.33+0.047/2.9/4.1+3.5 ms cpu, 10->11->9 MB, 11 MB goal, 0 MB stacks, 0 MB globals, 4 P
+pacer: 31% CPU (25 exp.) for 11188536+12456+749994 B work (9373170 B exp.) in 15635632 B -> 16335280 B (∆goal -801543, cons/mark 0.054103110491144496)
+gc 4 @0.105s 4%: 0.058+3.7+0.44 ms clock, 0.23+0.96/3.3/4.8+1.7 ms cpu, 14->15->12 MB, 16 MB goal, 0 MB stacks, 0 MB globals, 4 P
+pacer: 26% CPU (25 exp.) for 12306496+15224+749994 B work (11950986 B exp.) in 20810328 B -> 21635592 B (∆goal -1121219, cons/mark 0.05438832155767683)
+gc 5 @0.123s 4%: 0.081+6.3+0.12 ms clock, 0.32+0.43/3.8/7.8+0.48 ms cpu, 19->20->13 MB, 21 MB goal, 0 MB stacks, 0 MB globals, 4 P
+pacer: 25% CPU (25 exp.) for 14382976+21048+749994 B work (13071714 B exp.) in 24002560 B -> 24982896 B (∆goal -1144741, cons/mark 0.05438832155767683)
+gc 6 @0.142s 5%: 0.080+6.4+0.086 ms clock, 0.32+0.22/5.7/11+0.34 ms cpu, 22->23->16 MB, 24 MB goal, 0 MB stacks, 0 MB globals, 4 P
+pacer: 27% CPU (25 exp.) for 12259776+14736+749994 B work (15154018 B exp.) in 27273304 B -> 28080088 B (∆goal -1922987, cons/mark 0.060218668474876794)
+gc 7 @0.165s 5%: 0.10+4.2+0.069 ms clock, 0.42+0.48/3.8/6.5+0.27 ms cpu, 26->26->14 MB, 28 MB goal, 0 MB stacks, 0 MB globals, 4 P
+pacer: 28% CPU (25 exp.) for 14418856+22264+749994 B work (13024506 B exp.) in 24595824 B -> 27140032 B (∆goal 191535, cons/mark 0.060218668474876794)
+gc 8 @0.179s 5%: 0.079+5.1+0.23 ms clock, 0.31+0.64/4.8/5.5+0.92 ms cpu, 23->25->17 MB, 25 MB goal, 0 MB stacks, 0 MB globals, 4 P
+pacer: 25% CPU (25 exp.) for 13779048+62152+749994 B work (15191114 B exp.) in 29099640 B -> 29140088 B (∆goal -4306373, cons/mark 0.12815398657925192)
+gc 9 @0.334s 3%: 0.13+3.9+0.031 ms clock, 0.54+0.067/3.4/8.7+0.12 ms cpu, 27->27->17 MB, 31 MB goal, 0 MB stacks, 0 MB globals, 4 P
+pacer: 25% CPU (25 exp.) for 15542784+120520+749994 B work (14591194 B exp.) in 28886072 B -> 30728376 B (∆goal -2482155, cons/mark 0.12815398657925192)
+gc 10 @5.243s 0%: 0.27+7.2+0.11 ms clock, 1.0+0.25/6.2/8.1+0.47 ms cpu, 27->29->25 MB, 31 MB goal, 0 MB stacks, 0 MB globals, 4 P
+pacer: 25% CPU (25 exp.) for 20584248+133848+749994 B work (16413298 B exp.) in 41641224 B -> 41689352 B (∆goal -6143589, cons/mark 0.12815398657925192)
+gc 11 @5.444s 0%: 0.11+4.1+0.066 ms clock, 0.46+0.11/4.0/11+0.26 ms cpu, 39->39->31 MB, 45 MB goal, 0 MB stacks, 0 MB globals, 4 P
+pacer: 25% CPU (25 exp.) for 25073624+169360+749994 B work (21468090 B exp.) in 50905176 B -> 54536904 B (∆goal -3907967, cons/mark 0.12815398657925192)
+gc 12 @5.740s 0%: 0.13+9.4+0.081 ms clock, 0.52+0.079/8.7/14+0.32 ms cpu, 48->52->41 MB, 55 MB goal, 0 MB stacks, 0 MB globals, 4 P
+pacer: 26% CPU (25 exp.) for 31732368+200024+749994 B work (25992978 B exp.) in 66879072 B -> 67783872 B (∆goal -8961021, cons/mark 0.12815398657925192)
+gc 13 @5.909s 0%: 0.24+12+0.27 ms clock, 0.96+0.85/11/18+1.0 ms cpu, 63->64->48 MB, 73 MB goal, 0 MB stacks, 0 MB globals, 4 P
+pacer: 25% CPU (25 exp.) for 38249672+226216+749994 B work (32682386 B exp.) in 77998504 B -> 82036824 B (∆goal -7362035, cons/mark 0.11634680758435105)
+gc 14 @6.122s 0%: 0.086+11+0.092 ms clock, 0.34+0.071/11/18+0.36 ms cpu, 74->78->60 MB, 85 MB goal, 0 MB stacks, 0 MB globals, 4 P
+pacer: 25% CPU (25 exp.) for 34706448+241632+749994 B work (39225882 B exp.) in 98020400 B -> 98200624 B (∆goal -13508735, cons/mark 0.11634680758435105)
+gc 15 @6.492s 0%: 0.12+9.4+0.43 ms clock, 0.51+0.094/9.0/26+1.7 ms cpu, 93->93->55 MB, 106 MB goal, 0 MB stacks, 0 MB globals, 4 P
+pacer: 25% CPU (25 exp.) for 41677160+243528+749994 B work (35698074 B exp.) in 89630608 B -> 94949184 B (∆goal -7133325, cons/mark 0.11634680758435105)
+gc 16 @6.745s 0%: 0.13+16+0.14 ms clock, 0.54+0.097/14/27+0.59 ms cpu, 85->90->69 MB, 97 MB goal, 0 MB stacks, 0 MB globals, 4 P
+pacer: 26% CPU (25 exp.) for 43298376+243880+749994 B work (42670682 B exp.) in 113229280 B -> 115385792 B (∆goal -12734681, cons/mark 0.11634680758435105)
+gc 17 @7.122s 0%: 0.11+15+0.10 ms clock, 0.44+1.2/14/25+0.41 ms cpu, 107->110->69 MB, 122 MB goal, 0 MB stacks, 0 MB globals, 4 P
+pacer: 25% CPU (25 exp.) for 43288184+242328+749994 B work (44292250 B exp.) in 112879744 B -> 113017104 B (∆goal -14584947, cons/mark 0.11193149616219579)
+gc 18 @7.437s 0%: 0.079+12+0.094 ms clock, 0.31+0.029/11/19+0.37 ms cpu, 107->107->68 MB, 121 MB goal, 0 MB stacks, 0 MB globals, 4 P
+pacer: 25% CPU (25 exp.) for 45194752+243560+749994 B work (44280506 B exp.) in 112372400 B -> 112427696 B (∆goal -14712815, cons/mark 0.11193149616219579)
+gc 19 @7.707s 0%: 0.12+10+0.060 ms clock, 0.48+0.045/9.8/28+0.24 ms cpu, 107->107->72 MB, 121 MB goal, 0 MB stacks, 0 MB globals, 4 P
+pacer: 31% CPU (25 exp.) for 50927104+243544+749994 B work (46188306 B exp.) in 118889584 B -> 121408784 B (∆goal -12909037, cons/mark 0.11193149616219579)
+gc 20 @7.998s 0%: 0.10+13+0.077 ms clock, 0.43+3.6/12/19+0.30 ms cpu, 113->115->81 MB, 128 MB goal, 0 MB stacks, 0 MB globals, 4 P
+pacer: 25% CPU (25 exp.) for 55922792+254848+749994 B work (51920642 B exp.) in 134152288 B -> 134473568 B (∆goal -15572247, cons/mark 0.11193149616219579)
+gc 21 @8.373s 0%: 0.22+19+0.17 ms clock, 0.90+0.12/19/32+0.70 ms cpu, 127->128->86 MB, 143 MB goal, 0 MB stacks, 0 MB globals, 4 P
+pacer: 26% CPU (25 exp.) for 49951248+244008+749994 B work (56927634 B exp.) in 151492760 B -> 155743656 B (∆goal -4105415, cons/mark 0.049275861347065124)
+gc 22 @8.855s 0%: 0.14+26+0.16 ms clock, 0.59+1.7/24/27+0.66 ms cpu, 144->148->88 MB, 152 MB goal, 0 MB stacks, 0 MB globals, 4 P
+pacer: 25% CPU (25 exp.) for 48492288+243312+749994 B work (50945250 B exp.) in 153155136 B -> 153307824 B (∆goal -8936735, cons/mark 0.05949318123459325)
+gc 23 @9.275s 0%: 0.12+15+0.32 ms clock, 0.50+0.072/14/28+1.2 ms cpu, 146->146->83 MB, 154 MB goal, 0 MB stacks, 0 MB globals, 4 P
+pacer: 37% CPU (25 exp.) for 58594976+256712+749994 B work (49485594 B exp.) in 145333472 B -> 152968112 B (∆goal -886915, cons/mark 0.05949318123459325)
+gc 24 @9.745s 0%: 0.21+21+0.29 ms clock, 0.84+11/15/19+1.1 ms cpu, 138->145->99 MB, 146 MB goal, 0 MB stacks, 0 MB globals, 4 P
+pacer: 25% CPU (25 exp.) for 51784872+256376+749994 B work (59601682 B exp.) in 161604504 B -> 167943288 B (∆goal -15734341, cons/mark 0.12346871745229832)
+gc 25 @10.244s 0%: 0.23+26+0.41 ms clock, 0.92+0.44/24/21+1.6 ms cpu, 154->160->92 MB, 175 MB goal, 0 MB stacks, 0 MB globals, 4 P
+pacer: 25% CPU (25 exp.) for 56424032+254848+749994 B work (52791242 B exp.) in 151492640 B -> 155625168 B (∆goal -14489611, cons/mark 0.12346871745229832)
+gc 26 @10.624s 0%: 0.28+29+0.40 ms clock, 1.1+0.55/29/26+1.6 ms cpu, 144->148->97 MB, 162 MB goal, 0 MB stacks, 0 MB globals, 4 P
+pacer: 25% CPU (25 exp.) for 51370528+256048+749994 B work (57428874 B exp.) in 158278808 B -> 163873528 B (∆goal -15677029, cons/mark 0.12346871745229832)
+gc 27 @11.121s 0%: 0.24+27+0.13 ms clock, 0.97+0.19/26/18+0.54 ms cpu, 150->156->92 MB, 171 MB goal, 0 MB stacks, 0 MB globals, 4 P
+pacer: 25% CPU (25 exp.) for 58337016+256336+749994 B work (52376570 B exp.) in 151277112 B -> 151621768 B (∆goal -18880075, cons/mark 0.12346871745229832)
+gc 28 @11.516s 0%: 0.20+23+0.31 ms clock, 0.83+0.29/22/22+1.2 ms cpu, 144->144->93 MB, 162 MB goal, 0 MB stacks, 0 MB globals, 4 P
+pacer: 25% CPU (25 exp.) for 54074520+242328+749994 B work (59343346 B exp.) in 150895848 B -> 151104200 B (∆goal -21765931, cons/mark 0.12346871745229832)
+gc 29 @11.878s 0%: 0.26+15+0.088 ms clock, 1.0+0.37/15/27+0.35 ms cpu, 143->144->91 MB, 164 MB goal, 0 MB stacks, 0 MB globals, 4 P
+pacer: 32% CPU (25 exp.) for 59298032+255088+749994 B work (55066842 B exp.) in 156961304 B -> 159621144 B (∆goal -9035359, cons/mark 0.07410633922580823)
+gc 30 @12.375s 0%: 0.20+20+0.075 ms clock, 0.83+6.2/19/18+0.30 ms cpu, 149->152->98 MB, 160 MB goal, 0 MB stacks, 0 MB globals, 4 P
+#gogc-whatif {"gogc":100,"wall_s":28.178026281,"cpu_s":37.992025,"rss":328728576,"anon":263118848,"warmup":8}

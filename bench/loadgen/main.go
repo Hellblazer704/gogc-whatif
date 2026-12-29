@@ -21,6 +21,7 @@ func main() {
 	workers := flag.Int("c", 64, "connections")
 	gz := flag.Bool("gzip", false, "ask for gzip")
 	post := flag.String("post", "", "send this body with POST; {n} is the request number, {b64n} the same in base64")
+	ctype := flag.String("type", "", "Content-Type for -post")
 	flag.Parse()
 	if flag.NArg() == 0 {
 		fmt.Fprintln(os.Stderr, "usage: loadgen [flags] URL...")
@@ -47,6 +48,9 @@ func main() {
 				if err != nil {
 					bad.Add(1)
 					continue
+				}
+				if *ctype != "" {
+					req.Header.Set("Content-Type", *ctype)
 				}
 				if *gz {
 					req.Header.Set("Accept-Encoding", "gzip")
