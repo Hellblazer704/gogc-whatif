@@ -1,0 +1,138 @@
+== coredns
+Recorded at GOGC=100: 22 collections, 1.18s of GC CPU, largest heap 93 MiB
+
+  GOGC  GOMEMLIMIT  GC CPU measured  predicted  error  heap at GC measured  predicted  error  peak RSS measured  predicted  error
+    25         off             4.1s      5.89s   +44%               58 MiB     57 MiB    -0%            109 MiB    109 MiB    -0%
+    25         off            4.21s      5.89s   +40%               58 MiB     57 MiB    -0%            110 MiB    109 MiB    -1%
+    50         off            2.26s      2.51s   +11%               70 MiB     69 MiB    -0%            121 MiB    121 MiB    -0%
+    50         off            2.14s      2.51s   +17%               69 MiB     69 MiB    +0%            121 MiB    121 MiB    -0%
+   200         off           0.595s     0.599s    +1%              139 MiB    139 MiB    -0%            192 MiB    190 MiB    -1%
+   200         off           0.673s     0.599s   -11%              139 MiB    139 MiB    -0%            192 MiB    190 MiB    -1%
+   400         off           0.343s     0.315s    -8%              233 MiB    232 MiB    -0%            289 MiB    283 MiB    -2%
+   400         off           0.339s     0.315s    -7%              233 MiB    232 MiB    -0%            289 MiB    283 MiB    -2%
+   800         off           0.176s     0.177s    +1%              421 MiB    356 MiB   -15%            482 MiB    436 MiB   -10%
+   800         off           0.223s     0.177s   -20%              425 MiB    356 MiB   -16%            486 MiB    436 MiB   -10%
+
+Error, mean and worst:
+  GC CPU                     16%   44%
+  GC CPU, rule of thumb      13%   34%
+  heap at GC                  3%   16%
+  heap at GC, rule of thumb   1%    2%
+  peak RSS                    3%   10%
+  peak RSS, rule of thumb     1%    4%
+
+== gitleaks-short
+Recorded at GOGC=100: 5 collections, 0.0143s of GC CPU, largest heap 22 MiB
+
+  GOGC  GOMEMLIMIT  GC CPU measured  predicted  error  heap at GC measured  predicted  error  peak RSS measured  predicted  error
+    25         off          0.0224s     0.103s  +361%               18 MiB     18 MiB    +1%             37 MiB     31 MiB   -18%
+    25         off          0.0214s     0.103s  +384%               19 MiB     18 MiB    -3%             36 MiB     31 MiB   -15%
+    50         off          0.0145s     0.048s  +232%               17 MiB     22 MiB   +27%             22 MiB     34 MiB   +55%
+    50         off          0.0152s     0.048s  +216%               18 MiB     22 MiB   +25%             25 MiB     34 MiB   +37%
+   200         off         0.00464s    0.0085s   +83%               12 MiB     16 MiB   +43%             35 MiB     43 MiB   +23%
+   200         off         0.00653s    0.0085s   +30%               13 MiB     16 MiB   +29%             33 MiB     43 MiB   +30%
+   400         off         0.00227s   0.00581s  +156%               18 MiB     18 MiB    -0%             35 MiB     46 MiB   +31%
+   400         off          0.0025s   0.00581s  +132%               18 MiB     18 MiB    -0%             40 MiB     46 MiB   +15%
+   800         off         0.00284s   0.00212s   -25%               31 MiB     27 MiB   -12%             43 MiB     43 MiB    -0%
+   800         off         0.00266s   0.00212s   -20%               32 MiB     27 MiB   -14%             42 MiB     43 MiB    +3%
+
+Error, mean and worst:
+  GC CPU                    164%  384%
+  GC CPU, rule of thumb      74%  168%
+  heap at GC                 15%   43%
+  heap at GC, rule of thumb 124%  214%
+  peak RSS                   23%   55%
+  peak RSS, rule of thumb    72%  174%
+
+== gitleaks
+Recorded at GOGC=100: 13 collections, 0.0413s of GC CPU, largest heap 64 MiB
+
+  GOGC  GOMEMLIMIT  GC CPU measured  predicted  error  heap at GC measured  predicted  error  peak RSS measured  predicted  error
+    25         off           0.149s     0.221s   +48%               43 MiB     39 MiB    -8%             63 MiB     58 MiB    -7%
+    25         off           0.145s     0.221s   +53%               41 MiB     39 MiB    -3%             61 MiB     58 MiB    -5%
+    50         off          0.0864s    0.0978s   +13%               49 MiB     47 MiB    -4%             68 MiB     66 MiB    -3%
+    50         off          0.0785s    0.0978s   +25%               49 MiB     47 MiB    -4%             70 MiB     66 MiB    -5%
+   200         off          0.0238s    0.0202s   -15%               96 MiB     93 MiB    -4%            117 MiB    112 MiB    -5%
+   200         off          0.0193s    0.0202s    +5%               97 MiB     93 MiB    -4%            117 MiB    112 MiB    -5%
+   400         off          0.0116s    0.0108s    -7%              111 MiB    122 MiB   +10%            130 MiB    151 MiB   +16%
+   400         off          0.0109s    0.0108s    -1%              114 MiB    122 MiB    +7%            131 MiB    151 MiB   +16%
+   800         off          0.0078s    0.0073s    -6%              158 MiB    166 MiB    +5%            162 MiB    185 MiB   +14%
+   800         off         0.00818s    0.0073s   -11%              158 MiB    166 MiB    +5%            161 MiB    185 MiB   +15%
+
+Error, mean and worst:
+  GC CPU                     18%   53%
+  GC CPU, rule of thumb      14%   37%
+  heap at GC                  5%   10%
+  heap at GC, rule of thumb  26%   82%
+  peak RSS                    9%   16%
+  peak RSS, rule of thumb    27%   91%
+
+== gopls
+Recorded at GOGC=100: 13 collections, 0.457s of GC CPU, largest heap 684 MiB
+
+  GOGC  GOMEMLIMIT  GC CPU measured  predicted  error  heap at GC measured  predicted  error  peak RSS measured  predicted  error
+    25         off            1.57s      1.53s    -3%              338 MiB    366 MiB    +8%            291 MiB    431 MiB   +48%
+    25         off            1.63s      1.53s    -6%              332 MiB    366 MiB   +10%            296 MiB    431 MiB   +46%
+    50         off           0.661s     0.788s   +19%              407 MiB    477 MiB   +17%            458 MiB    543 MiB   +18%
+    50         off           0.789s     0.788s    -0%              446 MiB    477 MiB    +7%            416 MiB    543 MiB   +31%
+   200         off           0.355s     0.297s   -16%              930 MiB    925 MiB    -1%            898 MiB    990 MiB   +10%
+   200         off           0.321s     0.297s    -7%              873 MiB    925 MiB    +6%            848 MiB    990 MiB   +17%
+   400         off           0.186s     0.233s   +25%             1.07 GiB    973 MiB   -12%           1.04 GiB   1.01 GiB    -3%
+   400         off           0.194s     0.233s   +20%             1.15 GiB    973 MiB   -17%           1.12 GiB   1.01 GiB   -10%
+   800         off           0.225s     0.179s   -20%              971 MiB   1.30 GiB   +37%            935 MiB   1.36 GiB   +49%
+   800         off            0.23s     0.179s   -22%              960 MiB   1.30 GiB   +39%            939 MiB   1.36 GiB   +49%
+
+Error, mean and worst:
+  GC CPU                     14%   25%
+  GC CPU, rule of thumb      38%   75%
+  heap at GC                 15%   39%
+  heap at GC, rule of thumb  66%  221%
+  peak RSS                   28%   49%
+  peak RSS, rule of thumb    84%  236%
+
+== logjob-1
+Recorded at GOGC=100: 30 collections, 0.354s of GC CPU, largest heap 354 MiB
+
+  GOGC  GOMEMLIMIT  GC CPU measured  predicted  error  heap at GC measured  predicted  error  peak RSS measured  predicted  error
+    25         off            1.05s      1.47s   +40%              280 MiB    233 MiB   -17%            306 MiB    249 MiB   -19%
+    25         off            1.04s      1.47s   +41%              279 MiB    233 MiB   -16%            304 MiB    249 MiB   -18%
+    50         off           0.589s     0.743s   +26%              295 MiB    258 MiB   -12%            310 MiB    274 MiB   -12%
+    50         off            0.63s     0.743s   +18%              323 MiB    258 MiB   -20%            308 MiB    274 MiB   -11%
+   200         off           0.178s     0.172s    -3%              644 MiB    395 MiB   -39%            570 MiB    411 MiB   -28%
+   200         off           0.173s     0.172s    -0%              511 MiB    395 MiB   -23%            444 MiB    411 MiB    -8%
+   400         off          0.0924s    0.0915s    -1%              443 MiB    599 MiB   +35%            391 MiB    615 MiB   +57%
+   400         off          0.0625s    0.0915s   +46%              353 MiB    599 MiB   +70%            373 MiB    615 MiB   +65%
+   800         off          0.0498s    0.0651s   +31%              872 MiB    326 MiB   -63%            789 MiB    847 MiB    +7%
+   800         off          0.0389s    0.0651s   +68%              181 MiB    326 MiB   +80%            793 MiB    847 MiB    +7%
+
+Error, mean and worst:
+  GC CPU                     27%   68%
+  GC CPU, rule of thumb      18%   42%
+  heap at GC                 37%   80%
+  heap at GC, rule of thumb 120%  777%
+  peak RSS                   23%   65%
+  peak RSS, rule of thumb    59%  127%
+
+== logjob-2
+Recorded at GOGC=100: 28 collections, 0.325s of GC CPU, largest heap 429 MiB
+
+  GOGC  GOMEMLIMIT  GC CPU measured  predicted  error  heap at GC measured  predicted  error  peak RSS measured  predicted  error
+    25         off            0.93s      1.44s   +55%              280 MiB    264 MiB    -6%            306 MiB    280 MiB    -8%
+    25         off           0.947s      1.44s   +52%              280 MiB    264 MiB    -6%            304 MiB    280 MiB    -8%
+    50         off           0.533s     0.693s   +30%              278 MiB    295 MiB    +6%            310 MiB    311 MiB    +0%
+    50         off           0.557s     0.693s   +24%              284 MiB    295 MiB    +4%            308 MiB    311 MiB    +1%
+   200         off           0.164s     0.169s    +3%              507 MiB    548 MiB    +8%            441 MiB    564 MiB   +28%
+   200         off           0.167s     0.169s    +1%              732 MiB    548 MiB   -25%            692 MiB    564 MiB   -18%
+   400         off          0.0652s    0.0929s   +43%              372 MiB    469 MiB   +26%            374 MiB    734 MiB   +96%
+   400         off          0.0792s    0.0929s   +17%              268 MiB    469 MiB   +75%            750 MiB    734 MiB    -2%
+   800         off          0.0361s    0.0703s   +95%              182 MiB    327 MiB   +80%            792 MiB    847 MiB    +7%
+   800         off          0.0345s    0.0703s  +103%              181 MiB    327 MiB   +80%            792 MiB    847 MiB    +7%
+
+Error, mean and worst:
+  GC CPU                     42%  103%
+  GC CPU, rule of thumb      18%   40%
+  heap at GC                 32%   80%
+  heap at GC, rule of thumb 249%  964%
+  peak RSS                   18%   96%
+  peak RSS, rule of thumb    62%  172%
+

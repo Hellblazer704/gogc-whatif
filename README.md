@@ -107,17 +107,41 @@ alternative: GC CPU goes with 1/GOGC, and heap with 1 + GOGC/100.
 
 What to take from it:
 
-- **Averaged over the rows, GC CPU is off by 13%** (rule of thumb 18%) **and peak memory by 6%** (25%). Single
-  runs are off by up to 52% for GC CPU. Settings are often 8 times apart, so this is enough to choose one,
-  not to forecast a bill.
-- **For a steady service the rule of thumb is often good enough, and for etcd it is better.** Its GC CPU error there
-  is 7%, against 14% here. If your live heap is constant and you want no memory limit, you may not need this tool.
-- **It earns its place when things are not steady**: batch jobs (hugo, esbuild, staticcheck, restic), a
-  service whose load changes (stepsvc), small heaps, memory limits, and total memory rather than heap.
-- **restic and otelcol are the fair test.** The model was finished before they were first run. The others were used, or
-  at least looked at, while it was built.
+- **Memory is the strong part.** Averaged over the rows, peak RSS is off by 6% (rule of thumb 25%). The rule's average
+  comes mostly from esbuild, hugo and stepsvc. The medians are closer: 6% against 10%.
+- **GC CPU is a rougher guide.** It is off by 13% on average (rule of thumb 18%) and by up to 52% in a single run. On the
+  four new programs below, it was no better than the rule. Settings are often 8 times apart, so this is
+  enough to choose one, not to forecast a bill.
+- **For a steady service the rule of thumb is often good enough.** For etcd its GC CPU error is 7%, against 14% here.
+  On peak RSS it beats this tool for caddy, otelcol and prometheus, and is within a point for etcd and caddy-1cpu.
+  If your live heap is constant and you want no memory limit, you may not need this tool.
+- **It earns its place on memory when the heap is not steady**: batch jobs (hugo, esbuild, staticcheck, restic), a
+  service whose load changes (stepsvc), small heaps, and on memory limits, which the rule says nothing about.
+- restic and otelcol were first run after the model was finished. The others were used, or at least looked at, while it
+  was built.
 - The range printed next to each prediction shows how much the timing of collections matters. It is not a
   confidence interval: 94 of 156 measurements fell inside.
+
+### A second check on new programs
+
+After the model was finished, four more programs were recorded and run twice at each of the same five settings. Nothing was
+tuned afterwards.
+
+| Program | GC CPU | GC CPU, rule of thumb | Peak RSS | Peak RSS, rule of thumb |
+|---|---:|---:|---:|---:|
+| CoreDNS | 16% (44%) | 13% (34%) | 3% (10%) | 1% (4%) |
+| gitleaks | 18% (53%) | 14% (37%) | 9% (16%) | 27% (91%) |
+| gopls stats | 14% (25%) | 38% (75%) | 28% (49%) | 84% (236%) |
+| log-analysis job, first recording | 27% (68%) | 18% (42%) | 23% (65%) | 59% (127%) |
+| log-analysis job, second recording | 42% (103%) | 18% (40%) | 18% (96%) | 62% (172%) |
+
+- **GC CPU was no better than the rule of thumb: 21% each**, counting the log-analysis job once. gopls is the only one
+  where this tool won.
+- **Peak RSS was off by 15%, against 43%.** CoreDNS, the steady service, is again the one where the rule was better.
+- **GC CPU at `GOGC=25` came out 40% to 55% too high** in four of the five recordings. In the first table the error at that
+  setting goes both ways, from 33% too low for caddy to 26% too high for etcd. Treat that row as rough.
+- **Short recordings do not work.** A gitleaks run with only 5 collections gave GC CPU up to 384% too high. The tool warns about
+  this.
 
 ### Memory limits
 
@@ -134,9 +158,10 @@ briefly, and the run finished with 1.2 to 1.5 times the GC CPU of the default se
 
 **Conditions:** one 4-core cloud VM (Intel Xeon, 2.10 GHz, 15 GB of memory), Linux, all programs built with Go 1.27.5,
 load generated on the same machine at a fixed rate, 2026-12-29. "caddy-1cpu" ran in a cgroup limited to one
-CPU, load generator included, with two runs at three settings. Services were recorded after 5 to 8 seconds of warm-up. Program
+CPU, load generator included, with two runs at three settings. The conditions above are for the first and third tables; the second was also run on 4 cores. Services were recorded after 5 to 8 seconds of warm-up. Program
 versions are in [bench/setup.sh](bench/setup.sh), and every log behind these tables is in
-[docs/benchmarks](docs/benchmarks): `bench/compare.sh docs/benchmarks/gogc` recomputes them in a second.
+[docs/benchmarks](docs/benchmarks): `bench/compare.sh docs/benchmarks/gogc` recomputes the
+first table in a second, and `docs/benchmarks/second-check` the second.
 
 ## How it works
 
@@ -185,7 +210,9 @@ happen move. Three effects turned out to matter as much as the textbook formula:
 - One effect cannot be read from a single recording: how much heap each collection wastes on fresh spans and emptied
   `sync.Pool`s. It varied by program from 0.16 to 0.39 MiB per core. The replays try a range. It matters
   when collections are only a few MiB apart, and causes most of the error for Caddy at `GOGC=25`.
-- A recording with few collections gives a rough answer. esbuild's had 10.
+- **A recording with few collections can be several times off.** One with 5 collections predicted up to 4.8 times the real GC
+  CPU. Record at least 20. esbuild's recording had 10.
+- GC CPU at very low settings such as `GOGC=25` is often predicted too high, by about half on some programs.
 - If the program sizes its caches by available memory, or its load follows its speed, the work changes with
   the setting, and the prediction does not know.
 - Measured on Linux x86-64 with up to 4 cores. Nothing larger was tested. Memory is only measured on Linux.

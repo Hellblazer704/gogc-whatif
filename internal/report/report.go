@@ -73,7 +73,7 @@ func NewPrediction(m *model.Model, rec *trace.Recording, list []model.Setting) *
 		limits = limits || s.Limit > 0
 	}
 	if got.Cycles < 20 {
-		p.Notes = append(p.Notes, fmt.Sprintf("only %.0f collections were recorded; a longer recording, or one at a lower GOGC, gives a steadier answer", got.Cycles))
+		p.Notes = append(p.Notes, fmt.Sprintf("only %.0f collections were recorded, so GC CPU here can be several times off; record for longer, or at a lower GOGC, to get at least 20", got.Cycles))
 	}
 	if few {
 		p.Notes = append(p.Notes, "rows with fewer than 10 collections can be off by a whole collection")
