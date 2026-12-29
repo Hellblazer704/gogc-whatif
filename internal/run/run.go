@@ -188,8 +188,8 @@ func filter(r io.Reader, log io.Writer, rest io.Writer) {
 	for {
 		line, err := br.ReadString('\n')
 		if line != "" {
-			if trace.IsGCLine(line) {
-				if trace.Needed(line) {
+			if gc, needed := trace.Classify(line); gc {
+				if needed {
 					io.WriteString(log, line)
 				}
 			} else if rest != nil {

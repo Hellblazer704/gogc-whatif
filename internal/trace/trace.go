@@ -75,6 +75,8 @@ var (
 		`(?:(\d+) MB stacks, (\d+) MB globals, )?(\d+) P( \(forced\))?`)
 	pacerLine = regexp.MustCompile(`pacer: \d+% CPU \(\d+ exp\.\) for (\d+)\+(\d+)\+(\d+) B work \((\d+) B exp\.\) ` +
 		`in (\d+) B -> (\d+) B \(∆goal (-?\d+), cons/mark ([\d.e+-]+)\)`)
+	otherLine = regexp.MustCompile(`^pacer: (?:sweep done at heap size \d+MB; allocated \d+MB during sweep; swept \d+ pages at [\d.e+-]+ pages/byte|` +
+		`assist ratio=[\d.e+-]+ \(scan \d+ MB in \d+->\d+ MB\) workers=\d+\+[\d.e+-]+)$`)
 )
 
 type pacer struct {
@@ -86,16 +88,16 @@ type pacer struct {
 // ErrNoCycles means the input held no GC lines at all.
 var ErrNoCycles = errors.New("no gctrace lines found: start the program with GODEBUG=gctrace=1")
 
-// IsGCLine reports whether a stderr line was printed by the GC tracer rather
-// than by the program.
-func IsGCLine(s string) bool {
-	return strings.HasPrefix(s, "pacer: ") || gcLine.MatchString(s)
-}
-
-// Needed reports whether a GC line is one that Parse reads. The pacer also
-// prints lines about sweeping and assist ratios, which only take up space.
-func Needed(s string) bool {
-	return !strings.HasPrefix(s, "pacer: ") || pacerLine.MatchString(s)
+// Classify tells the GC tracer's lines from the program's own: needed lines are
+// those Parse reads, and other GC lines only take up space. The runtime writes
+// its lines in several pieces, so one can be split by the program's output. Such
+// a line counts as the program's, so that nothing it wrote is lost.
+func Classify(s string) (gc, needed bool) {
+	s = strings.TrimRight(s, "\r\n")
+	if gcLine.MatchString(s) || pacerLine.MatchString(s) {
+		return true, true
+	}
+	return otherLine.MatchString(s), false
 }
 
 // Parse reads a log. Lines that are not GC lines are ignored, so a program's
@@ -152,7 +154,13 @@ func Parse(r io.Reader) (*Recording, error) {
 			best = i
 		}
 	}
-	rec := &Recording{Cycles: streams[best], OtherProc: total - len(streams[best]), Meta: meta}
+	cycles, lost := fill(streams[best])
+	rec := &Recording{Cycles: cycles, OtherProc: total - len(streams[best]), Meta: meta}
+	if lost > 0 {
+		rec.Notes = append(rec.Notes, fmt.Sprintf(
+			"%d of %d collections are missing from the log or unreadable, probably split by the program's own output; they were filled in from their neighbours",
+			lost, len(cycles)))
+	}
 	if rec.OtherProc > 0 {
 		rec.Notes = append(rec.Notes, fmt.Sprintf(
 			"the log mixes %d processes (or restarts); using the one with the most GC work and ignoring %d cycles of the others",
@@ -172,11 +180,35 @@ func cpuOf(cs []Cycle) (d time.Duration) {
 	return d
 }
 
+// maxLost is how many lines in a row may be missing before the rest is taken
+// for another process.
+const maxLost = 5
+
+// fill puts back collections whose line was lost, as copies of the next one
+// spread evenly over the gap. Leaving them out would lose their allocations.
+func fill(cs []Cycle) (out []Cycle, lost int) {
+	for i, c := range cs {
+		if i > 0 {
+			prev := cs[i-1]
+			gap := c.Num - prev.Num
+			for k := 1; k < gap; k++ {
+				x := c
+				x.Num, x.Forced = prev.Num+k, false
+				x.At = prev.At + (c.At-prev.At)*time.Duration(k)/time.Duration(gap)
+				out = append(out, x)
+				lost++
+			}
+		}
+		out = append(out, c)
+	}
+	return out, lost
+}
+
 // assign adds a cycle to the process it continues, or starts a new process.
 func assign(streams [][]Cycle, c Cycle) [][]Cycle {
 	for i := len(streams) - 1; i >= 0; i-- {
 		last := streams[i][len(streams[i])-1]
-		if c.Num > last.Num && c.Num <= last.Num+3 && c.At >= last.At {
+		if c.Num > last.Num && c.Num <= last.Num+1+maxLost && c.At >= last.At {
 			streams[i] = append(streams[i], c)
 			return streams
 		}

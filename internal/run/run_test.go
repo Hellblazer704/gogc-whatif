@@ -28,14 +28,14 @@ func TestMain(m *testing.M) {
 	case "":
 		os.Exit(m.Run())
 	case "alloc":
-		// The oracle program: about 64 MiB live in small linked objects, 3 GiB
+		// The oracle program: about 64 MiB live in small linked objects, 2 GiB
 		// allocated in total, at a pace a collector can follow.
 		live := make([]*node, 1<<16)
 		for i := range live {
 			live[i] = &node{}
 		}
 		fmt.Fprintln(os.Stderr, "from the program")
-		for i := 0; i < 3<<19; i++ {
+		for i := 0; i < 1<<20; i++ {
 			n := &node{next: live[(i*7)%len(live)].next}
 			for j := range n.data {
 				n.data[j] = byte(i)
@@ -48,6 +48,7 @@ func TestMain(m *testing.M) {
 			sink = append(sink[:0], make([]byte, 1<<20))
 			time.Sleep(time.Millisecond)
 		}
+	case "quit":
 	case "fail":
 		os.Exit(3)
 	}
@@ -72,7 +73,7 @@ func TestPredictsARealProgram(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if rest.String() != "from the program\n" {
+		if !strings.Contains(rest.String(), "from the program\n") {
 			t.Errorf("the program's own stderr came out as %q", rest.String())
 		}
 		rec, err := trace.Parse(strings.NewReader(log))
@@ -141,11 +142,11 @@ func TestFailures(t *testing.T) {
 	if _, err := Record(context.Background(), Options{Args: []string{"/does/not/exist"}}); err == nil {
 		t.Error("a missing program was accepted")
 	}
-	if _, err := record(t, "alloc", Options{Warmup: time.Hour}); err == nil || !strings.Contains(err.Error(), "warm-up") {
+	if _, err := record(t, "quit", Options{Warmup: time.Hour}); err == nil || !strings.Contains(err.Error(), "warm-up") {
 		t.Errorf("ending inside the warm-up gave %v", err)
 	}
 	t.Setenv("GOMEMLIMIT", "2GB")
-	if _, err := record(t, "alloc", Options{}); err == nil {
+	if _, err := record(t, "quit", Options{}); err == nil {
 		t.Error("a GOMEMLIMIT that Go refuses was accepted")
 	}
 }

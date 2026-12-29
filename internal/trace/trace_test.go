@@ -129,6 +129,31 @@ func TestReportsProgramsThatOverrideGOGC(t *testing.T) {
 	}
 }
 
+func TestFillsInLostLines(t *testing.T) {
+	later := strings.NewReplacer("gc 7", "gc 9", "@1.500s", "@2.500s").Replace(line)
+	rec, err := Parse(strings.NewReader(line + "\ngc 8 @2.0my log line\n" + later + "\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rec.Cycles) != 3 || rec.Cycles[1].Num != 8 || rec.Cycles[1].At != 2*time.Second || len(rec.Notes) == 0 {
+		t.Errorf("got %+v, notes %v", rec.Cycles, rec.Notes)
+	}
+}
+
+func TestClassify(t *testing.T) {
+	for s, want := range map[string][2]bool{
+		line + "\n": {true, true},
+		"pacer: sweep done at heap size 9MB; allocated 0MB during sweep; swept 1775 pages at 0.0005529674257014275 pages/byte\n": {true, false},
+		"pacer: assist ratio=5.679148068642522 (scan 7 MB in 11->12 MB) workers=1+0\n":                                           {true, false},
+		"pacer: sweep done at heap size from the program\n":                                                                      {false, false},
+		"gc is a word people use\n": {false, false},
+	} {
+		if gc, needed := Classify(s); gc != want[0] || needed != want[1] {
+			t.Errorf("%q: %v, %v", s, gc, needed)
+		}
+	}
+}
+
 func TestErrors(t *testing.T) {
 	if _, err := Parse(strings.NewReader("hello\n")); !errors.Is(err, ErrNoCycles) {
 		t.Errorf("no GC lines: %v", err)
