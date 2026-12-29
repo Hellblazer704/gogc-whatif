@@ -246,7 +246,7 @@ func (e *environment) meta() (trace.Meta, error) {
 		if err != nil {
 			return m, err
 		}
-		m.GOGC = g
+		m.GOGC, m.Set = g, true
 	}
 	if v := e.vars["GOMEMLIMIT"]; v != "" {
 		l, err := units.ParseBytes(v)

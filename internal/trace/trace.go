@@ -260,8 +260,12 @@ func (r *Recording) settle() {
 	case !r.Known:
 		r.GOGC = seen
 	case ok && r.Limit == 0 && spread < 0.1 && r.GOGC > 0 && math.Abs(float64(seen)/float64(r.GOGC)-1) > 0.15:
-		r.Notes = append(r.Notes, fmt.Sprintf(
-			"GOGC=%d was set in the environment but the collector ran as if GOGC=%d: the program sets it itself, so changing the environment will do nothing", r.GOGC, seen))
+		if r.Meta != nil && r.Meta.Set {
+			r.Notes = append(r.Notes, fmt.Sprintf(
+				"GOGC=%d was set in the environment but the collector ran as if GOGC=%d: the program overrides it, so changing the environment will do nothing", r.GOGC, seen))
+		} else {
+			r.Notes = append(r.Notes, fmt.Sprintf("GOGC was not set and the collector ran as if GOGC=%d: the program chooses it itself", seen))
+		}
 		r.GOGC = seen
 	}
 	for i := range r.Cycles {

@@ -27,6 +27,19 @@ const (
 	limitHeadroomMin     = 1 * mib
 	forcePeriod          = 120 * time.Second
 
+	// spanWaste is heap the runtime counts as allocated after every collection
+	// although the program did not ask for it: each P starts over with fresh
+	// spans, which count in full from the moment they are handed out, and
+	// sync.Pools are emptied. The size, per P, was measured by running Caddy at
+	// GOMAXPROCS 1, 2 and 4 (0.27, 0.27 and 0.39 MiB) and staticcheck at 4 (0.34).
+	// It matters when collections are only a few MiB apart.
+	spanWaste = 0.35 * mib
+
+	// untouched is memory the runtime has mapped, and counts towards the memory
+	// limit, but never written to, so the resident set does not show it.
+	// Measured as 3.4 to 0.9 MiB for heaps of 0 to 100 MiB on Go 1.27.
+	untouched = 3 * mib
+
 	maxCycles = 5_000_000
 )
 
@@ -43,7 +56,12 @@ type Prediction struct {
 	GCCPU    time.Duration
 	IdleCPU  time.Duration // part of GCCPU that ran on otherwise idle cores
 	PeakHeap float64
+	// PeakAtGC is the largest heap at the end of a collection. The heap can grow
+	// past it before the program exits; the GC log never shows that part.
+	PeakAtGC float64
 	PeakRSS  float64 // 0 when the recording has no memory measurement
+	// CPULow and CPUHigh are the range of GCCPU when goals move by a few percent.
+	CPULow, CPUHigh time.Duration
 	// Thrash is set when the live heap does not fit under the memory limit, so
 	// collections run back to back and GCCPU is only a lower bound.
 	Thrash bool
@@ -73,6 +91,7 @@ type Model struct {
 
 	rec      *trace.Recording
 	peak     float64 // recorded peak heap
+	waste    float64 // see spanWaste
 	overhead float64 // anonymous memory that is not heap objects
 	hasRSS   bool
 }
@@ -88,6 +107,10 @@ func New(rec *trace.Recording) (*Model, error) {
 	}
 	m := &Model{rec: rec, cold: cs[0].Num == 1, procs: float64(cs[0].Procs)}
 	alloc, prevLive := 0.0, 0.0
+	m.waste = spanWaste * m.procs
+	if typical := medianGrowth(cs); m.waste > typical/2 {
+		m.waste = typical / 2
+	}
 	if !m.cold {
 		// Nothing is known about what came before, so start at the end of the
 		// first cycle, with its live heap.
@@ -97,7 +120,9 @@ func New(rec *trace.Recording) (*Model, error) {
 		cs = cs[1:]
 	}
 	for _, c := range cs {
-		alloc += max(c.End-prevLive, 0)
+		if grown := c.End - prevLive; grown > 0 {
+			alloc += max(grown-m.waste, grown/4)
+		}
 		prevLive = c.Marked
 		m.pts = append(m.pts, newPoint(c, alloc))
 		if c.Forced {
@@ -111,6 +136,15 @@ func New(rec *trace.Recording) (*Model, error) {
 		m.overhead = max(float64(mt.PeakAnon)-max(m.peak, prevLive+m.total-alloc), 0)
 	}
 	return m, nil
+}
+
+func medianGrowth(cs []trace.Cycle) float64 {
+	g := make([]float64, 0, len(cs))
+	for i := 1; i < len(cs); i++ {
+		g = append(g, max(cs[i].End-cs[i-1].Marked, 0))
+	}
+	sort.Float64s(g)
+	return g[len(g)/2]
 }
 
 func newPoint(c trace.Cycle, alloc float64) point {
@@ -157,7 +191,7 @@ func (m *Model) tail(live float64) float64 {
 	}
 	rate := (last.alloc - prev.alloc) / (last.at - prev.at)
 	left := max(mt.Wall-last.at, 0)
-	_, trigger, _ := m.pace(live, last, Setting{m.rec.GOGC, m.rec.Limit})
+	_, trigger, _ := m.pace(live, last, scaled{float64(m.rec.GOGC), float64(m.rec.Limit)})
 	return min(rate*left, max(trigger-live, 0))
 }
 
@@ -185,14 +219,14 @@ func (m *Model) at(alloc float64) point {
 
 // pace is the runtime's rule for the heap goal and the trigger, given the live
 // heap left by the previous collection.
-func (m *Model) pace(live float64, p point, s Setting) (goal, trigger float64, byLimit bool) {
+func (m *Model) pace(live float64, p point, s scaled) (goal, trigger float64, byLimit bool) {
 	goal = math.Inf(1)
-	if s.GOGC >= 0 {
-		g := float64(s.GOGC) / 100
+	if s.gogc >= 0 {
+		g := s.gogc / 100
 		goal = max(live+(live+p.extra)*g, trace.HeapMinimum*g, live+sweepMinHeapDistance)
 	}
-	if s.Limit > 0 {
-		room := float64(s.Limit) - m.overhead
+	if s.limit > 0 {
+		room := s.limit - m.overhead - untouched
 		room -= max(room*limitHeadroomRatio, limitHeadroomMin)
 		if room < goal {
 			goal, byLimit = max(room, live), true
@@ -206,13 +240,49 @@ func (m *Model) pace(live float64, p point, s Setting) (goal, trigger float64, b
 	return goal, min(max(goal-p.runway, lo), hi), byLimit
 }
 
+// Where collections fall relative to the program's phases is partly luck: a
+// program that ends just before a large collection saves all of it. So each
+// setting is replayed with goals a little lower and higher, and the answer is
+// the average, with the extremes as its range.
+const (
+	replays    = 9
+	goalJitter = 0.08
+	limJitter  = 0.02
+)
+
 // Predict replays the recorded work under s.
 func (m *Model) Predict(s Setting) Prediction {
-	out := Prediction{Setting: s}
+	var sum Prediction
+	for i := 0; i < replays; i++ {
+		off := 2*float64(i)/(replays-1) - 1 // -1 to 1
+		p := m.replay(scaled{gogc: float64(s.GOGC) * (1 + goalJitter*off), limit: float64(s.Limit) * (1 + limJitter*off)})
+		if i == 0 {
+			sum.CPULow, sum.CPUHigh = p.GCCPU, p.GCCPU
+		}
+		sum.CPULow, sum.CPUHigh = min(sum.CPULow, p.GCCPU), max(sum.CPUHigh, p.GCCPU)
+		sum.Cycles += p.Cycles / replays
+		sum.GCCPU += p.GCCPU / replays
+		sum.IdleCPU += p.IdleCPU / replays
+		sum.PeakHeap += p.PeakHeap / replays
+		sum.PeakAtGC += p.PeakAtGC / replays
+		sum.PeakRSS += p.PeakRSS / replays
+		sum.LimitShare += p.LimitShare / replays
+		sum.Thrash = sum.Thrash || p.Thrash
+	}
+	sum.Setting = s
+	return sum
+}
+
+// scaled is a Setting that need not be a whole number.
+type scaled struct{ gogc, limit float64 }
+
+func (m *Model) replay(s scaled) Prediction {
+	var out Prediction
 	var (
 		alloc, live float64
 		cpu, idle   float64
 		byLimit     int
+		stuck       int
 		forced      = m.forced
 		lastGC      = m.start
 	)
@@ -222,10 +292,11 @@ func (m *Model) Predict(s Setting) Prediction {
 	} else {
 		live = m.rec.Cycles[0].Marked
 	}
-	peak := live
+	tail := live
 	for out.Cycles < maxCycles {
 		goal, trigger, limited := m.pace(live, state, s)
-		next := alloc + max(trigger-live, 0)
+		waste := min(m.waste, (goal-live)/2)
+		next := alloc + max(trigger-live-waste, 0)
 		isForced := false
 		if len(forced) > 0 && forced[0] <= next {
 			next, isForced = max(forced[0], alloc), true
@@ -241,7 +312,7 @@ func (m *Model) Predict(s Setting) Prediction {
 				p := m.at(m.total)
 				cpu, idle, out.Cycles = cpu+f*p.cpu, idle+f*p.idle, out.Cycles+f
 			}
-			peak = max(peak, live+m.total-alloc)
+			tail = live + m.total - alloc
 			break
 		}
 		p := m.at(next)
@@ -249,7 +320,7 @@ func (m *Model) Predict(s Setting) Prediction {
 		if !isForced {
 			// Allocation is made to pay for marking as the goal comes near, so
 			// in a steady state it does not go past it. A growing heap may.
-			allowed := goal - (live + next - alloc)
+			allowed := goal - (live + waste + next - alloc)
 			if grown := p.reach - state.reach; grown > 0 {
 				allowed += grown
 			}
@@ -259,10 +330,12 @@ func (m *Model) Predict(s Setting) Prediction {
 			// No room at all: each collection only lets the allocations of a
 			// single span through.
 			during = 8 << 10
-			out.Thrash = true
+			if limited {
+				stuck++
+			}
 		}
 		end := next + during
-		peak = max(peak, live+end-alloc)
+		out.PeakAtGC = max(out.PeakAtGC, live+waste+end-alloc)
 		p = m.at(end)
 		cpu += p.cpu
 		idle += p.idle
@@ -275,9 +348,14 @@ func (m *Model) Predict(s Setting) Prediction {
 		alloc, live, state, lastGC = end, p.reach+during, p, p.at
 	}
 	out.GCCPU, out.IdleCPU = dur(cpu), dur(idle)
+	// Past half of the CPU the runtime's limiter steps in and lets the heap go
+	// over the limit instead.
+	overloaded := byLimit > 0 && cpu > m.procs*m.Window()/2
+	out.Thrash = stuck > 10 || overloaded
 	if out.Cycles > 0 {
 		out.LimitShare = float64(byLimit) / out.Cycles
 	}
+	peak := max(out.PeakAtGC, tail)
 	out.PeakHeap = peak
 	if m.hasRSS {
 		mt := m.rec.Meta
@@ -313,6 +391,7 @@ func (m *Model) Simple(s Setting) Prediction {
 	cpu := m.Recorded().GCCPU.Seconds()
 	out := Prediction{Setting: s, GCCPU: dur(cpu * from / to), Cycles: float64(len(m.rec.Cycles)) * from / to}
 	out.PeakHeap = m.peak * (1 + to/100) / (1 + from/100)
+	out.PeakAtGC = out.PeakHeap
 	if m.hasRSS {
 		out.PeakRSS = float64(m.rec.Meta.PeakRSS) + out.PeakHeap - m.peak
 	}
@@ -336,7 +415,7 @@ func (m *Model) Cold() bool { return m.cold }
 
 // Recorded sums up what actually happened in the modelled part of the recording.
 func (m *Model) Recorded() Prediction {
-	out := Prediction{Setting: Setting{m.rec.GOGC, m.rec.Limit}, PeakHeap: m.peak}
+	out := Prediction{Setting: Setting{m.rec.GOGC, m.rec.Limit}, PeakHeap: m.peak, PeakAtGC: m.peak}
 	cs := m.rec.Cycles
 	if !m.cold {
 		cs = cs[1:]
@@ -383,6 +462,7 @@ func Measure(rec *trace.Recording) (Measurement, error) {
 		out.GCCPU += c.CPU()
 		out.IdleCPU += c.Idle
 		out.PeakHeap = max(out.PeakHeap, c.End)
+		out.PeakAtGC = out.PeakHeap
 	}
 	if rec.Meta != nil {
 		out.PeakRSS = float64(rec.Meta.PeakRSS)

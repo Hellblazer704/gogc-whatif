@@ -85,7 +85,7 @@ func (c *Comparison) summarise() {
 	add("gc_cpu", func(k Check) (float64, float64, bool) {
 		return k.Predicted.GCCPU, k.Measured.GCCPU, !k.Predicted.Thrashing
 	})
-	add("peak_heap", func(k Check) (float64, float64, bool) { return k.Predicted.PeakHeap, k.Measured.PeakHeap, true })
+	add("heap_at_gc", func(k Check) (float64, float64, bool) { return k.Predicted.PeakAtGC, k.Measured.PeakAtGC, true })
 	add("peak_rss", func(k Check) (float64, float64, bool) {
 		return k.Predicted.PeakRSS, k.Measured.PeakRSS, k.Predicted.PeakRSS > 0
 	})
@@ -95,11 +95,11 @@ func (c *Comparison) summarise() {
 		}
 		return k.Simple.GCCPU, k.Measured.GCCPU, true
 	})
-	add("peak_heap_rule_of_thumb", func(k Check) (float64, float64, bool) {
+	add("heap_at_gc_rule_of_thumb", func(k Check) (float64, float64, bool) {
 		if k.Simple == nil {
 			return 0, 0, false
 		}
-		return k.Simple.PeakHeap, k.Measured.PeakHeap, true
+		return k.Simple.PeakAtGC, k.Measured.PeakAtGC, true
 	})
 }
 
@@ -113,10 +113,10 @@ func (c *Comparison) JSON(w io.Writer) error {
 func (c *Comparison) Text(w io.Writer) error {
 	c.summarise()
 	b := &strings.Builder{}
-	fmt.Fprintf(b, "Recorded at GOGC=%s: %.0f collections, %s of GC CPU, peak heap %s\n\n",
-		c.Recorded.GOGC, c.Recorded.Collections, seconds(c.Recorded.GCCPU), units.Bytes(c.Recorded.PeakHeap))
+	fmt.Fprintf(b, "Recorded at GOGC=%s: %.0f collections, %s of GC CPU, largest heap %s\n\n",
+		c.Recorded.GOGC, c.Recorded.Collections, seconds(c.Recorded.GCCPU), units.Bytes(c.Recorded.PeakAtGC))
 	tw := tabwriter.NewWriter(b, 0, 0, 2, ' ', tabwriter.AlignRight)
-	fmt.Fprint(tw, "GOGC\tGOMEMLIMIT\tGC CPU measured\tpredicted\terror\tpeak heap measured\tpredicted\terror\tpeak RSS measured\tpredicted\terror\t\n")
+	fmt.Fprint(tw, "GOGC\tGOMEMLIMIT\tGC CPU measured\tpredicted\terror\theap at GC measured\tpredicted\terror\tpeak RSS measured\tpredicted\terror\t\n")
 	for _, k := range c.Checks {
 		cpu, cpuErr := seconds(k.Predicted.GCCPU), percent(k.Predicted.GCCPU, k.Measured.GCCPU)
 		if k.Predicted.Thrashing {
@@ -128,14 +128,14 @@ func (c *Comparison) Text(w io.Writer) error {
 		}
 		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t\n", k.Measured.GOGC, k.Measured.Limit,
 			seconds(k.Measured.GCCPU), cpu, cpuErr,
-			units.Bytes(k.Measured.PeakHeap), units.Bytes(k.Predicted.PeakHeap), percent(k.Predicted.PeakHeap, k.Measured.PeakHeap),
+			units.Bytes(k.Measured.PeakAtGC), units.Bytes(k.Predicted.PeakAtGC), percent(k.Predicted.PeakAtGC, k.Measured.PeakAtGC),
 			rssGot, rss, rssErr)
 	}
 	tw.Flush()
 	b.WriteString("\nError, mean and worst:\n")
 	for _, x := range []struct{ key, label string }{
 		{"gc_cpu", "GC CPU"}, {"gc_cpu_rule_of_thumb", "GC CPU, rule of thumb"},
-		{"peak_heap", "peak heap"}, {"peak_heap_rule_of_thumb", "peak heap, rule of thumb"}, {"peak_rss", "peak RSS"},
+		{"heap_at_gc", "heap at GC"}, {"heap_at_gc_rule_of_thumb", "heap at GC, rule of thumb"}, {"peak_rss", "peak RSS"},
 	} {
 		if e, ok := c.Errors[x.key]; ok {
 			fmt.Fprintf(b, "  %-25s %3.0f%%  %3.0f%%\n", x.label, 100*e.Mean, 100*e.Worst)

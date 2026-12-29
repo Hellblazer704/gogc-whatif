@@ -19,7 +19,7 @@ type item struct {
 
 func main() {
 	addr := flag.String("addr", "127.0.0.1:9800", "listen address")
-	size := flag.Int("items", 40000, "items kept")
+	size := flag.Int("items", 60000, "items kept")
 	flag.Parse()
 	var mu sync.Mutex
 	order, byKey := list.New(), map[string]*list.Element{}
@@ -28,7 +28,7 @@ func main() {
 		mu.Lock()
 		e := byKey[key]
 		if e == nil {
-			it := &item{Key: key, Tags: map[string]string{"path": key, "host": r.Host}, Data: make([]float64, 64)}
+			it := &item{Key: key, Tags: map[string]string{"path": key, "host": r.Host}, Data: make([]float64, 256)}
 			for i := range it.Data {
 				it.Data[i] = float64(i) / 3
 			}

@@ -4,6 +4,7 @@
 package main
 
 import (
+	"encoding/base64"
 	"flag"
 	"fmt"
 	"io"
@@ -19,6 +20,7 @@ func main() {
 	plan := flag.String("plan", "500:10s", "comma-separated rate:duration steps, e.g. 200:10s,800:10s")
 	workers := flag.Int("c", 64, "connections")
 	gz := flag.Bool("gzip", false, "ask for gzip")
+	post := flag.String("post", "", "send this body with POST; {n} is the request number, {b64n} the same in base64")
 	flag.Parse()
 	if flag.NArg() == 0 {
 		fmt.Fprintln(os.Stderr, "usage: loadgen [flags] URL...")
@@ -35,7 +37,13 @@ func main() {
 	for i := 0; i < *workers; i++ {
 		go func() {
 			for n := range jobs {
-				req, err := http.NewRequest("GET", strings.ReplaceAll(urls[n%len(urls)], "{n}", strconv.Itoa(n)), nil)
+				method, body := "GET", io.Reader(nil)
+				if *post != "" {
+					num := fmt.Sprintf("%012d", n)
+					b64 := base64.StdEncoding.EncodeToString([]byte(num))
+					method, body = "POST", strings.NewReader(strings.NewReplacer("{n}", num, "{b64n}", b64).Replace(*post))
+				}
+				req, err := http.NewRequest(method, strings.ReplaceAll(urls[n%len(urls)], "{n}", strconv.Itoa(n)), body)
 				if err != nil {
 					bad.Add(1)
 					continue
@@ -50,7 +58,7 @@ func main() {
 				}
 				io.Copy(io.Discard, resp.Body)
 				resp.Body.Close()
-				if resp.StatusCode == 200 {
+				if resp.StatusCode/100 == 2 {
 					ok.Add(1)
 				} else {
 					bad.Add(1)

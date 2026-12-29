@@ -11,14 +11,15 @@ const metaPrefix = "#gogc-whatif "
 // Meta is what the recorder knows and the GC log does not. It is stored as one
 // comment line at the end of the log, so a recording stays a plain text file.
 type Meta struct {
-	GOGC     int     `json:"gogc"`             // GCOff for off
-	Limit    int64   `json:"limit,omitempty"`  // GOMEMLIMIT in bytes
-	Wall     float64 `json:"wall_s"`           // seconds from start to exit
-	CPU      float64 `json:"cpu_s,omitempty"`  // user+system CPU seconds
-	PeakRSS  int64   `json:"rss,omitempty"`    // highest resident set, bytes
-	PeakAnon int64   `json:"anon,omitempty"`   // highest resident anonymous memory
-	Go       string  `json:"go,omitempty"`     // Go version the program was built with
-	Warmup   float64 `json:"warmup,omitempty"` // seconds to ignore at the start
+	GOGC     int     `json:"gogc"`               // GCOff for off
+	Set      bool    `json:"gogc_set,omitempty"` // GOGC came from the environment
+	Limit    int64   `json:"limit,omitempty"`    // GOMEMLIMIT in bytes
+	Wall     float64 `json:"wall_s"`             // seconds from start to exit
+	CPU      float64 `json:"cpu_s,omitempty"`    // user+system CPU seconds
+	PeakRSS  int64   `json:"rss,omitempty"`      // highest resident set, bytes
+	PeakAnon int64   `json:"anon,omitempty"`     // highest resident anonymous memory
+	Go       string  `json:"go,omitempty"`       // Go version the program was built with
+	Warmup   float64 `json:"warmup,omitempty"`   // seconds to ignore at the start
 }
 
 // Line renders m for appending to a log.

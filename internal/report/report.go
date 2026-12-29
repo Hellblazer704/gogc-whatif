@@ -19,10 +19,13 @@ type Row struct {
 	GOGC        string  `json:"gogc"`
 	Limit       string  `json:"gomemlimit"`
 	GCCPU       float64 `json:"gc_cpu_seconds"`
+	GCCPULow    float64 `json:"gc_cpu_seconds_low,omitempty"`
+	GCCPUHigh   float64 `json:"gc_cpu_seconds_high,omitempty"`
 	GCShare     float64 `json:"gc_cpu_percent,omitempty"` // of the program's CPU
 	IdleCPU     float64 `json:"gc_idle_cpu_seconds"`
 	Collections float64 `json:"collections"`
 	PeakHeap    float64 `json:"peak_heap_bytes"`
+	PeakAtGC    float64 `json:"peak_heap_at_gc_bytes"`
 	PeakRSS     float64 `json:"peak_rss_bytes,omitempty"`
 	Thrashing   bool    `json:"thrashing"`
 	LimitShare  float64 `json:"limit_bound_share"`
@@ -43,7 +46,8 @@ type Prediction struct {
 func newRow(p model.Prediction, cpu, recordedGC float64) Row {
 	r := Row{
 		GOGC: units.GOGC(p.GOGC), Limit: units.Limit(p.Limit), GCCPU: p.GCCPU.Seconds(), IdleCPU: p.IdleCPU.Seconds(),
-		Collections: p.Cycles, PeakHeap: p.PeakHeap, PeakRSS: p.PeakRSS,
+		GCCPULow: p.CPULow.Seconds(), GCCPUHigh: p.CPUHigh.Seconds(),
+		Collections: p.Cycles, PeakHeap: p.PeakHeap, PeakAtGC: p.PeakAtGC, PeakRSS: p.PeakRSS,
 		Thrashing: p.Thrash, LimitShare: p.LimitShare, gogc: p.GOGC,
 	}
 	if cpu > 0 {
@@ -82,7 +86,12 @@ func NewPrediction(m *model.Model, rec *trace.Recording, list []model.Setting) *
 // margin is left free under a memory budget.
 const margin = 0.10
 
-// Suggest picks the highest useful GOGC whose memory fits the budget.
+// worthwhile is the share of the program's CPU that must be saved for a higher
+// GOGC, and the memory it takes, to be worth it.
+const worthwhile = 0.005
+
+// Suggest picks the lowest GOGC that gets nearly all of the CPU saving the
+// budget allows.
 func (p *Prediction) Suggest(m *model.Model, budget int64) {
 	if p.Recorded.PeakRSS == 0 {
 		p.Suggestion = "no suggestion: this log has no memory measurement; use gogc-whatif record on Linux"
@@ -90,11 +99,19 @@ func (p *Prediction) Suggest(m *model.Model, budget int64) {
 	}
 	room := float64(budget) * (1 - margin)
 	limit := int64(room) >> 20 << 20
-	best := model.Prediction{}
+	var fits []model.Prediction
+	cheapest := math.Inf(1)
 	for g := 25; g <= 1000; g += 25 {
-		q := m.Predict(model.Setting{GOGC: g})
-		if q.PeakRSS <= room {
+		if q := m.Predict(model.Setting{GOGC: g}); q.PeakRSS <= room {
+			fits = append(fits, q)
+			cheapest = min(cheapest, q.GCCPU.Seconds())
+		}
+	}
+	best := model.Prediction{}
+	for _, q := range fits {
+		if q.GCCPU.Seconds() <= cheapest+worthwhile*p.CPU {
 			best = q
+			break
 		}
 	}
 	if best.GOGC == 0 {
@@ -132,9 +149,12 @@ func (p *Prediction) Text(w io.Writer) error {
 	}
 	b.WriteString("\n\nPredicted for the same work:\n\n")
 	tw := tabwriter.NewWriter(b, 0, 0, 2, ' ', tabwriter.AlignRight)
-	fmt.Fprint(tw, "GOGC\tGOMEMLIMIT\tGC CPU\tvs now\tGC share\tcollections\tpeak heap\tpeak RSS\t\n")
+	fmt.Fprint(tw, "GOGC\tGOMEMLIMIT\tGC CPU\trange\tvs now\tGC share\tcollections\tpeak heap\tpeak RSS\t\n")
 	for _, r := range p.Rows {
-		vs, share, rss, cpu := "-", "-", "-", seconds(r.GCCPU)
+		vs, share, rss, cpu, span := "-", "-", "-", seconds(r.GCCPU), "-"
+		if r.GCCPUHigh > r.GCCPULow {
+			span = seconds(r.GCCPULow) + " to " + seconds(r.GCCPUHigh)
+		}
 		if p.Recorded.GCCPU > 0 {
 			vs = fmt.Sprintf("%+.0f%%", 100*(r.GCCPU/p.Recorded.GCCPU-1))
 		}
@@ -145,13 +165,13 @@ func (p *Prediction) Text(w io.Writer) error {
 			rss = units.Bytes(r.PeakRSS)
 		}
 		if r.Thrashing {
-			cpu, vs, share = "thrashing", "-", "-"
+			cpu, span, vs, share = "thrashing", "-", "-", "-"
 		}
 		mark := ""
 		if r.GOGC == p.Recorded.GOGC && r.Limit == p.Recorded.Limit {
 			mark = " <- now"
 		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", r.GOGC, r.Limit, cpu, vs, share, count(r.Collections), units.Bytes(r.PeakHeap), rss, mark)
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", r.GOGC, r.Limit, cpu, span, vs, share, count(r.Collections), units.Bytes(r.PeakHeap), rss, mark)
 	}
 	tw.Flush()
 	for _, r := range p.Rows {
