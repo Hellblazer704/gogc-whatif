@@ -43,7 +43,7 @@ at GOGC=200. Three effects were missing.
 
 **Objects allocated during marking survive.** The collector treats them as live without
 looking. In a program that allocates fast this floating garbage is a large part of the "live"
-heap in the log: 23 of 58 MiB for staticcheck at GOGC=200, and 5 of 34 MiB at GOGC=50. So the
+heap in the log: 26 of 62 MiB for staticcheck at GOGC=200, and 5 of 35 MiB at GOGC=50. So the
 live heap in the log *depends on the setting it was recorded at*. The model subtracts
 what was allocated during marking, and adds back what the new setting would let through.
 
@@ -57,9 +57,10 @@ allocated with nobody helping: `unhindered` in `model.go`.
 **A collection makes the heap count grow by itself.** After each collection every P starts
 over with fresh spans, which count in full as soon as they are handed out, and `sync.Pool`s
 are emptied. Caddy "allocated" 2.6 times as many bytes at GOGC=25 as at GOGC=800 for the same
-requests. The size of this cannot be read from one recording, so it is a measured constant,
-`spanWaste`, and the weakest part of the model. It matters when collections are only a few
-MiB apart.
+requests. The size of this cannot be read from one recording, and it differs between programs
+(0.16 MiB per core in etcd, 0.34 in staticcheck). So the replays described next each assume a
+different value, from none to 0.35. It is the weakest part of the model, and matters when
+collections are only a few MiB apart.
 
 ## 4. Luck, and the range
 

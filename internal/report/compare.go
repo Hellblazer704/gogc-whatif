@@ -103,6 +103,12 @@ func (c *Comparison) summarise() {
 		}
 		return k.Simple.PeakAtGC, k.Measured.PeakAtGC, true
 	})
+	add("peak_rss_rule_of_thumb", func(k Check) (float64, float64, bool) {
+		if k.Simple == nil {
+			return 0, 0, false
+		}
+		return k.Simple.PeakRSS, k.Measured.PeakRSS, k.Simple.PeakRSS > 0
+	})
 }
 
 // JSON writes the comparison for other programs.
@@ -144,7 +150,7 @@ func (c *Comparison) Text(w io.Writer) error {
 	b.WriteString("\nError, mean and worst:\n")
 	for _, x := range []struct{ key, label string }{
 		{"gc_cpu", "GC CPU"}, {"gc_cpu_rule_of_thumb", "GC CPU, rule of thumb"},
-		{"heap_at_gc", "heap at GC"}, {"heap_at_gc_rule_of_thumb", "heap at GC, rule of thumb"}, {"peak_rss", "peak RSS"},
+		{"heap_at_gc", "heap at GC"}, {"heap_at_gc_rule_of_thumb", "heap at GC, rule of thumb"}, {"peak_rss", "peak RSS"}, {"peak_rss_rule_of_thumb", "peak RSS, rule of thumb"},
 	} {
 		if e, ok := c.Errors[x.key]; ok {
 			fmt.Fprintf(b, "  %-25s %3.0f%%  %3.0f%%\n", x.label, 100*e.Mean, 100*e.Worst)

@@ -2,6 +2,8 @@
 # bench/run.sh PROGRAM OUTDIR [RUNS]: records PROGRAM at its default setting,
 # then runs it at others, keeping every log. Run bench/setup.sh first.
 #   GOGC_LIST, LIMIT_LIST choose the settings.
+# The published GOGC runs used GOGC_LIST=25,50,200,400,800 and the limit runs
+# GOGC_LIST=off with the limits listed in the README.
 set -euo pipefail
 export BENCH=${BENCH:-/tmp/gogc-bench}
 prog=$1 out=$2 runs=${3:-3} bin=$BENCH/bin
@@ -20,6 +22,8 @@ hugo) fresh "cd $BENCH/site && exec $bin/hugo --quiet --renderToMemory --destina
 staticcheck) fresh "cd $BENCH/src/prometheus && STATICCHECK_CACHE=$state/data exec $bin/staticcheck -checks SA1000 ./tsdb/..."; check ;;
 stepsvc) fresh "exec $bin/stepsvc"; check -ready 500ms -load "$bin/loadgen -plan 500:5s,5000:10s,1000:5s,7000:5s http://127.0.0.1:9800/k{n}" ;;
 caddy) fresh "exec $bin/caddy run --config $BENCH/Caddyfile"; check -warmup 5s -load "$bin/loadgen -gzip -plan 1500:18s http://127.0.0.1:9700/" ;;
+caddy-slow) # for running inside a CPU-limited cgroup, load generator included
+  fresh "exec $bin/caddy run --config $BENCH/Caddyfile"; check -warmup 5s -load "$bin/loadgen -gzip -plan 250:18s http://127.0.0.1:9700/" ;;
 prometheus)
   "$bin/exporter" & sleep 0.5
   fresh "exec $bin/prometheus --config.file=$BENCH/prometheus.yml --storage.tsdb.path=$state/data --web.listen-address=127.0.0.1:9600"

@@ -18,7 +18,6 @@ type Meta struct {
 	CPU      float64 `json:"cpu_s,omitempty"`    // user+system CPU seconds
 	PeakRSS  int64   `json:"rss,omitempty"`      // highest resident set, bytes
 	PeakAnon int64   `json:"anon,omitempty"`     // highest resident anonymous memory
-	Go       string  `json:"go,omitempty"`       // Go version the program was built with
 	Warmup   float64 `json:"warmup,omitempty"`   // seconds to ignore at the start
 }
 

@@ -1,0 +1,60 @@
+== caddy
+Recorded at GOGC=100: 351 collections, 1.68s of GC CPU, largest heap 21 MiB
+
+  GOGC  GOMEMLIMIT  GC CPU measured  predicted  error  heap at GC measured  predicted  error  peak RSS measured  predicted  error
+   off       30MiB             2.4s      1.36s   -43%               18 MiB     21 MiB   +15%             65 MiB     65 MiB    +0%
+   off       30MiB             2.3s      1.36s   -41%               18 MiB     21 MiB   +14%             64 MiB     65 MiB    +1%
+   off       45MiB           0.651s     0.542s   -17%               33 MiB     36 MiB   +10%             79 MiB     80 MiB    +1%
+   off       45MiB           0.603s     0.542s   -10%               34 MiB     36 MiB    +7%             79 MiB     80 MiB    +2%
+   off       60MiB           0.388s      0.34s   -12%               47 MiB     50 MiB    +8%             92 MiB     94 MiB    +2%
+   off       60MiB           0.367s      0.34s    -7%               47 MiB     50 MiB    +8%             93 MiB     94 MiB    +2%
+   off      120MiB           0.142s     0.139s    -3%              102 MiB    106 MiB    +5%            147 MiB    150 MiB    +2%
+   off      120MiB            0.14s     0.139s    -1%              101 MiB    106 MiB    +5%            147 MiB    150 MiB    +2%
+
+Error, mean and worst:
+  GC CPU                     17%   43%
+  heap at GC                  9%   15%
+  peak RSS                    1%    2%
+
+== prometheus
+Recorded at GOGC=75: 40 collections, 2.22s of GC CPU, largest heap 227 MiB
+
+  GOGC  GOMEMLIMIT  GC CPU measured  predicted  error  heap at GC measured  predicted  error  peak RSS measured  predicted  error
+   off      150MiB            13.6s  thrashing      -              529 MiB          -      -            618 MiB          -      -
+   off      150MiB            14.2s  thrashing      -              562 MiB          -      -            678 MiB          -      -
+   off      200MiB            4.65s      3.27s   -30%              163 MiB    160 MiB    -2%            254 MiB    256 MiB    +1%
+   off      200MiB             3.1s      3.27s    +5%              169 MiB    160 MiB    -5%            252 MiB    256 MiB    +2%
+   off      250MiB            2.04s      1.51s   -26%              209 MiB    212 MiB    +2%            296 MiB    308 MiB    +4%
+   off      250MiB            1.12s      1.51s   +35%              214 MiB    212 MiB    -1%            296 MiB    308 MiB    +4%
+   off      400MiB           0.579s     0.556s    -4%              350 MiB    354 MiB    +1%            439 MiB    450 MiB    +2%
+   off      400MiB           0.596s     0.556s    -7%              356 MiB    354 MiB    -1%            441 MiB    450 MiB    +2%
+
+Error, mean and worst:
+  GC CPU                     18%   35%
+  heap at GC                  2%    5%
+  peak RSS                    3%    4%
+
+Note: GOGC was not set and the collector ran as if GOGC=75: the program chooses it itself.
+
+== staticcheck
+Recorded at GOGC=100: 243 collections, 8.42s of GC CPU, largest heap 367 MiB
+
+  GOGC  GOMEMLIMIT  GC CPU measured  predicted  error  heap at GC measured  predicted  error  peak RSS measured  predicted  error
+   off        1GiB           0.678s     0.603s   -11%              965 MiB    965 MiB    -0%           1.01 GiB   1.01 GiB    -0%
+   off        1GiB           0.482s     0.603s   +25%              953 MiB    965 MiB    +1%           1.01 GiB   1.01 GiB    -0%
+   off        1GiB            0.46s     0.603s   +31%              949 MiB    965 MiB    +2%           1.01 GiB   1.01 GiB    +0%
+   off      200MiB            11.7s  thrashing      -              208 MiB          -      -            256 MiB          -      -
+   off      200MiB            10.4s  thrashing      -              208 MiB          -      -            262 MiB          -      -
+   off      200MiB            12.9s  thrashing      -              209 MiB          -      -            260 MiB          -      -
+   off      300MiB            3.28s      4.82s   +47%              295 MiB    266 MiB   -10%            320 MiB    334 MiB    +4%
+   off      300MiB            4.12s      4.82s   +17%              288 MiB    266 MiB    -7%            319 MiB    334 MiB    +5%
+   off      300MiB            4.05s      4.82s   +19%              294 MiB    266 MiB   -10%            320 MiB    334 MiB    +4%
+   off      500MiB            1.45s      1.81s   +25%              477 MiB    454 MiB    -5%            510 MiB    522 MiB    +2%
+   off      500MiB            1.74s      1.81s    +4%              467 MiB    454 MiB    -3%            510 MiB    522 MiB    +2%
+   off      500MiB            1.52s      1.81s   +19%              477 MiB    454 MiB    -5%            510 MiB    522 MiB    +2%
+
+Error, mean and worst:
+  GC CPU                     22%   47%
+  heap at GC                  5%   10%
+  peak RSS                    2%    5%
+
